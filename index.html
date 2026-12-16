@@ -121,6 +121,7 @@ input[type=range]{width:120px;accent-color:var(--one)}
     <button id="fromHere">Play from this bar</button>
     <button id="swap">Swap with next bar</button>
     <button id="merge">Join with next bar</button>
+    <button id="pauseb">Pause bar (no click)</button>
     <button id="undo">Undo</button>
     <button id="redo">Redo</button>
   </div>
@@ -153,7 +154,7 @@ input[type=range]{width:120px;accent-color:var(--one)}
 .b{min-height:52px;border-radius:9px;border:1px solid var(--line);background:var(--chip);padding:4px 6px;display:grid;align-content:center;justify-items:start;text-align:left;line-height:1.15;border-left-width:5px}
 .b span{font-size:12px;color:var(--soft)}
 .b strong{font-size:15px}
-.b.l6{border-left-color:#7fb3e6}.b.l8{border-left-color:#e8b13a}.b.l10{border-left-color:#c873d6}.b.lx{border-left-color:var(--soft)}
+.b.l6{border-left-color:#7fb3e6}.b.l8{border-left-color:#e8b13a}.b.l10{border-left-color:#c873d6}.b.lx{border-left-color:var(--soft)}.b.lp{border-left-color:var(--one);border-style:dashed}
 .b.ch{background:light-dark(#fff1d6,#3a2f17)}
 .b.fl{box-shadow:inset 0 0 0 2px var(--one)}
 .b.now{background:var(--one);color:#fff;border-color:var(--one)}.b.now span{color:#fff}
@@ -190,9 +191,10 @@ input[type=range]{width:120px;accent-color:var(--one)}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const GRP={6:'3+3',8:'3+2+3',10:'3+2+3+2'};
+const isPause=m=>/ pause$/i.test(String(m));
 const n=m=>parseInt(String(m).split('/')[0],10)||4;
 const groups=m=>{const g=String(m).split(' ')[1];if(g&&g.includes('+')){const a=g.split('+').map(Number);if(a.reduce((x,y)=>x+y,0)===n(m))return a}return null};
-const autoCount=m=>{const g=groups(m);return g?g.map(k=>Array.from({length:k},(_,i)=>i+1).join('')).join('-'):''};
+const autoCount=m=>{if(isPause(m))return 'pause · band out · wait for the cue';const g=groups(m);return g?g.map(k=>Array.from({length:k},(_,i)=>i+1).join('')).join('-'):''};
 const fmt=t=>{t=Math.max(0,t);const m=Math.floor(t/60);return m+':'+(t-m*60).toFixed(2).padStart(5,'0')};
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 
@@ -240,9 +242,9 @@ function render(){
   const secs=(S.sections||[]).slice().sort((a,b)=>a.t-b.t);let si=0;const parts=[];
   B.forEach((b,i)=>{
     while(si<secs.length&&secs[si].t<=b.t+0.05){parts.push('<div class="sec">'+esc(secs[si].name)+'</div>');si++}
-    const L=n(b.m),cls=['b',L===6?'l6':L===8?'l8':L===10?'l10':'lx'];
+    const L=n(b.m),cls=['b',isPause(b.m)?'lp':L===6?'l6':L===8?'l8':L===10?'l10':'lx'];
     if(base.length&&!baseKey.has(b.t.toFixed(2)+'|'+L))cls.push('ch');if(b.f)cls.push('fl');
-    parts.push('<button class="'+cls.join(' ')+'" data-i="'+i+'" style="width:'+(34+L*6)+'px" aria-label="Bar '+(i+1)+', '+L+' over 4"><strong>'+(i+1)+'</strong><span>'+L+'/4</span></button>');
+    parts.push('<button class="'+cls.join(' ')+'" data-i="'+i+'" style="width:'+(34+L*6)+'px" aria-label="Bar '+(i+1)+', '+L+' over 4"><strong>'+(i+1)+'</strong><span>'+(isPause(b.m)?'𝄐 pause':L+'/4')+'</span></button>');
   });
   $('bars').innerHTML=parts.join('');chips=[...$('bars').children].filter(e=>e.dataset.i);
   // changes list
@@ -268,9 +270,9 @@ function drawNow(t,force){
   $('clock').textContent=fmt(t);
   if(i!==lastBar||force){
     $('barNo').textContent=i+1;$('barOf').textContent=' / '+S.bars.length;$('metre').textContent=b.m.split(' ')[0];
-    $('count').textContent=b.c||autoCount(b.m)?'count '+(b.c||autoCount(b.m)):'';
+    $('count').textContent=b.c||autoCount(b.m)?(isPause(b.m)&&!b.c?'':'count ')+(b.c||autoCount(b.m)):'';if(isPause(b.m))$('metre').textContent='𝄐 pause';
     const g=groups(b.m)||[];const starts=new Set();let a=0;g.forEach(x=>{starts.add(a);a+=x});
-    $('dots').innerHTML=bt.map((_,j)=>'<i class="'+(j===0?'one':'')+(starts.has(j)&&j?' g':'')+'"></i>').join('');
+    $('dots').innerHTML=isPause(b.m)?'':bt.map((_,j)=>'<i class="'+(j===0?'one':'')+(starts.has(j)&&j?' g':'')+'"></i>').join('');
     chips.forEach(c=>c.classList.toggle('now',+c.dataset.i===i));
     if(playing&&chips[i]){const r=chips[i].getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)chips[i].scrollIntoView({block:'nearest'})}
     lastBar=i;lastBeat=-1;
@@ -284,8 +286,8 @@ function ensureCtx(){if(!ctx){try{navigator.audioSession&&(navigator.audioSessio
 let keep=null;function unlock(){try{if(!keep){keep=new Audio('data:audio/wav;base64,UklGRsQPAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAPAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA');keep.loop=true;keep.setAttribute('playsinline','');keep.volume=0.01}keep.play().catch(()=>{})}catch{}try{ensureCtx();if(ctx.state!=='running')ctx.resume();const b=ctx.createBuffer(1,1,22050),s=ctx.createBufferSource();s.buffer=b;s.connect(ctx.destination);s.start(0)}catch{}}
 ['touchend','click'].forEach(ev=>document.addEventListener(ev,unlock,{capture:true}));
 const curT=()=>playing?song0+(ctx.currentTime-ctx0)*rate:pos;
-function clickAt(when,kind){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=kind===2?1760:kind===1?1320:1000;const a=kind===2?1:kind===1?.55:.35;g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(a,when+.002);g.gain.exponentialRampToValueAtTime(.001,when+(kind===2?.09:.05));o.connect(g);g.connect(clickG);o.start(when);o.stop(when+.1)}
-function allBeats(){const out=[];const E=ends();const acc=$('grp').checked;S.bars.forEach((b,i)=>{const k=n(b.m),g=groups(b.m),st=new Set();let a=0;(g||[]).forEach(x=>{st.add(a);a+=x});for(let j=0;j<k;j++)out.push([b.t+(E[i]-b.t)*j/k,j===0?2:(acc&&st.has(j)?1:0)])});return out}
+function clickAt(when,kind){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=kind===3?660:kind===2?1760:kind===1?1320:1000;const a=kind===3?1:kind===2?1:kind===1?.55:.35;g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(a,when+.002);g.gain.exponentialRampToValueAtTime(.001,when+(kind===3?.25:kind===2?.09:.05));o.connect(g);g.connect(clickG);o.start(when);o.stop(when+(kind===3?.3:.1))}
+function allBeats(){const out=[];const E=ends();const acc=$('grp').checked;S.bars.forEach((b,i)=>{if(isPause(b.m))return;const cue=i>0&&isPause(S.bars[i-1].m);const k=n(b.m),g=groups(b.m),st=new Set();let a=0;(g||[]).forEach(x=>{st.add(a);a+=x});for(let j=0;j<k;j++)out.push([b.t+(E[i]-b.t)*j/k,j===0?(cue?3:2):(acc&&st.has(j)?1:0)])});return out}
 let BEATS=[];
 function startSrc(at,from){src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=rate;src.connect(songG);src.start(at,Math.max(0,from));const s=src;src.onended=()=>{if(s===src&&playing&&!loop)stop()}}
 function play(from){
@@ -365,6 +367,7 @@ $('grp').onchange=()=>{if(playing){const t=curT();stop();play(t)}};
 $('cv').oninput=e=>{if(clickG)clickG.gain.value=+e.target.value};
 $('sv').oninput=e=>{if(songG)songG.gain.value=+e.target.value};
 $('mark').onclick=()=>{sel=Math.max(0,barAt(curT()));push();const b=S.bars[sel];b.f=1;commit('Marked bar '+(sel+1)+'. Add a note under Correct if you like.')};
+$('pauseb').onclick=()=>{push();const b=S.bars[sel];if(isPause(b.m)){b.m=b.m.replace(/ pause$/i,'');commit('Bar '+(sel+1)+' is counted in time again.')}else{b.m=b.m.split(' ')[0]+' pause';commit('Bar '+(sel+1)+' is now a pause bar: no click. A low cue sound plays on the next bar\'s 1.')}refreshLoop()};
 $('fromHere').onclick=()=>playFrom(sel);
 $('swap').onclick=()=>{swap();refreshLoop()};
 $('merge').onclick=()=>{merge();refreshLoop()};
