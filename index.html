@@ -32,12 +32,14 @@ button:disabled{opacity:.4}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding-top:max(12px,env(safe-area-inset-top,0px));padding-bottom:10px;border-bottom:1px solid var(--line)}
 header h1{font-size:20px;margin:0;font-weight:800;letter-spacing:0}
 header .song{flex:1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.secwrap{margin:8px 0 0}.secrow{display:flex;gap:6px;flex-wrap:wrap}.secrow button{padding:6px 11px;border-radius:999px;font-weight:700;font-size:13px}.secrow button.cur{background:#ffc93c;border-color:#16161d}.secloop{display:inline-flex;gap:6px;align-items:center;font-size:13px;margin-top:6px}.mini{font-size:12px;padding:4px 8px}
 header select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 10px;max-width:100%}
 #save{font-size:13px;color:var(--soft)}
 </style>
 <header class="band">
   <h1>METRE TAP Pocket</h1>
-  <div class="song"><select id="songSel" aria-label="Song"><option>Loading…</option></select><span id="save">Works offline</span></div>
+  <div class="song"><select id="songSel" aria-label="Song"><option>Loading…</option></select><span id="save">Works offline</span><button id="delSong" type="button" class="mini">Remove song</button></div>
+  <div class="secwrap"><div id="secRow" class="secrow"></div><label class="secloop"><input type="checkbox" id="secLoop"> Loop the section</label></div>
 </header>
 
 <style>
@@ -275,7 +277,7 @@ function render(){
   $('chg').innerHTML=ch.join('');$('empty').hidden=ch.length>0;
   $('lens').innerHTML=[3,4,5,6,7,8,9,10,12].map(L=>'<button data-l="'+L+'">'+L+'/4</button>').join('');
   $('undo').disabled=!undoS.length;$('redo').disabled=!redoS.length;
-  showSel();drawNow(curT(),true);
+  renderSecs();showSel();drawNow(curT(),true);
 }
 function showSel(){
   if(!S)return;sel=Math.min(sel,S.bars.length-1);const b=S.bars[sel];
@@ -289,7 +291,7 @@ function drawNow(t,force){
   if(!S)return;const i=Math.max(0,barAt(t));const b=S.bars[i];const bt=beats(i);let k=0;while(k+1<bt.length&&bt[k+1]<=t)k++;
   $('clock').textContent=fmt(t);
   if(i!==lastBar||force){
-    $('barNo').textContent=bn(i);$('dBar').textContent=bn(i);$('dMet').textContent=isPause(b.m)?'𝄐 pause':b.m.split(' ')[0];$('barOf').textContent=' / '+bn(S.bars.length-1);$('metre').textContent=b.m.split(' ')[0];
+    $('barNo').textContent=bn(i);markSec(i);$('dBar').textContent=bn(i);$('dMet').textContent=isPause(b.m)?'𝄐 pause':b.m.split(' ')[0];$('barOf').textContent=' / '+bn(S.bars.length-1);$('metre').textContent=b.m.split(' ')[0];
     $('count').textContent=b.c||autoCount(b.m)?(isPause(b.m)&&!b.c?'':'count ')+(b.c||autoCount(b.m)):'';if(isPause(b.m))$('metre').textContent='𝄐 pause';if(b.pu)$('count').textContent+=($('count').textContent?' · ':'')+'pick-up '+fr(b.pu)+' into the 1';
     const g=groups(b.m)||[];const starts=new Set();let a=0;g.forEach(x=>{starts.add(a);a+=x});
     $('dots').innerHTML=isPause(b.m)?'':bt.map((_,j)=>'<i class="'+(j===0?'one':'')+(starts.has(j)&&j?' g':'')+'"></i>').join('');
@@ -331,11 +333,11 @@ function sched(){
   if(!loop&&((buf&&curT()>buf.duration+0.05)||(!buf&&nextClick>=BEATS.length&&curT()>S.end)))stop();
 }
 function tick(){drawNow(curT());raf=requestAnimationFrame(tick)}
-function playFrom(i){const lead=$('lead').checked&&i>0?S.bars[i-1].t:S.bars[i].t;if(playing)stop();if(loop)setLoop(i);play(lead)}
-function setLoop(i){const L=+$('loopLen').value,j=Math.min(S.bars.length,i+L);let b=j<S.bars.length?S.bars[j].t:S.end;if(buf)b=Math.min(b,buf.duration);loop={i,j,a:S.bars[i].t,b};$('loopBtn').classList.add('on');$('loopBtn').textContent='Loop bars '+bn(i)+'–'+j;markLoop()}
+function playFrom(i){const lead=$('lead').checked&&i>0?S.bars[i-1].t:S.bars[i].t;if(playing)stop();if(loop)setLoop(i,loop.fix&&i===loop.i?loop.j:undefined);play(lead)}
+function setLoop(i,jj){const L=+$('loopLen').value,j=jj!=null?Math.min(S.bars.length,jj):Math.min(S.bars.length,i+L);let b=j<S.bars.length?S.bars[j].t:S.end;if(buf)b=Math.min(b,buf.duration);loop={i,j,a:S.bars[i].t,b,fix:jj!=null};$('loopBtn').classList.add('on');$('loopBtn').textContent='Loop bars '+bn(i)+'–'+bn(j-1);markLoop()}
 function clearLoop(){loop=null;$('loopBtn').classList.remove('on');$('loopBtn').textContent='Loop';markLoop()}
 function markLoop(){chips.forEach(c=>{const i=+c.dataset.i;c.classList.toggle('inloop',!!loop&&i>=loop.i&&i<loop.j)})}
-function refreshLoop(){if(loop)setLoop(Math.min(loop.i,S.bars.length-1));if(playing){const t=curT();stop();play(t)}}
+function refreshLoop(){if(loop)setLoop(Math.min(loop.i,S.bars.length-1),loop.fix?loop.j:undefined);if(playing){const t=curT();stop();play(t)}}
 
 /* audio file, remembered on this device */
 const idb=()=>new Promise((res,rej)=>{try{const r=indexedDB.open('mtp-audio',1);r.onupgradeneeded=()=>r.result.createObjectStore('a');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
@@ -351,7 +353,7 @@ function docData(){return {first:S.first||1,title:S.title,unit:S.unit||4,end:S.e
 let saveT=0;
 function queueSave(){ls.set('mtp.map.'+songId,docData());dirty=false;setStatus('Saved on this device · '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}))}
 async function saveNow(){return;if(!db||!dirty)return;if(saving){queueSave();return}saving=true;const d=docData();try{await db.doc('songs/'+songId).set(d);dirty=false;setStatus('Saved to your account · '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}))}catch(e){setStatus('Not saved to your account: kept on this device')}saving=false}
-function adopt(d,why){S={first:d.first||1,title:d.title||songId,unit:d.unit||4,end:d.end,bars:(d.bars||[]).map(b=>({...b})),base:(d.base||[]).map(b=>({...b})),sections:d.sections||[]};lastBar=-2;render();if(why)setStatus(why)}
+function adopt(d,why){S={first:d.first||1,title:d.title||songId,unit:d.unit||4,end:d.end,bars:(d.bars||[]).map(b=>({...b})),base:(d.base||[]).map(b=>({...b})),sections:d.sections||[]};if(S.title==='Butterfly'&&S.sections.length&&S.sections[0].bar==null&&(S.first||1)===1&&S.bars.length>=100)S.sections=[['INTRO',1],['V1',16],['VAMP',25],['V2',32],['SOLO',40],['INT',84],['V3',86],['OUTRO',94]].map(([name,bar])=>({bar,name}));lastBar=-2;render();if(why)setStatus(why)}
 async function listSongs(){
   try{const opts=[];for(let k=0;k<localStorage.length;k++){const key=localStorage.key(k);if(key.startsWith('mtp.map.')){const d=ls.get(key);opts.push([key.slice(8),(d&&d.title)||key.slice(8)])}}
   if(!opts.length)$('songSel').innerHTML='<option>No songs yet</option>';else{$('songSel').innerHTML=opts.map(([id,t])=>'<option value="'+esc(id)+'"'+(id===songId?' selected':'')+'>'+esc(t)+'</option>').join('')}}catch{}
@@ -371,7 +373,7 @@ function openSong(id){
 }
 
 /* ---------- import / export ---------- */
-function toMetreTap(){const counts={};S.bars.forEach((b,i)=>{if(b.c)counts[String(i)]=b.c});const pickups={};S.bars.forEach((b,i)=>{if(b.pu)pickups[String(i)]=b.pu});return {unit:S.unit||4,first:S.first||1,bars:S.bars.map(b=>[b.t,b.m]),end:S.end,counts,pickups}}
+function toMetreTap(){const counts={};S.bars.forEach((b,i)=>{if(b.c)counts[String(i)]=b.c});const pickups={};S.bars.forEach((b,i)=>{if(b.pu)pickups[String(i)]=b.pu});return {unit:S.unit||4,first:S.first||1,sections:S.sections||[],bars:S.bars.map(b=>[b.t,b.m]),end:S.end,counts,pickups}}
 function fromMetreTap(j,name){const bars=(j.bars||[]).map((b,i)=>Array.isArray(b)?{t:+b[0],m:String(b[1])}:{t:+b.t,m:String(b.m)});const c=j.counts||{};bars.forEach((b,i)=>{if(c[String(i)])b.c=c[String(i)]});const pu=j.pickups||{};bars.forEach((b,i)=>{if(pu[String(i)])b.pu=+pu[String(i)]});if(!bars.length||!(j.end>0))throw 0;return {title:name,first:+j.first||1,unit:j.unit||4,end:+j.end,bars,base:bars.map(b=>({t:b.t,m:b.m})),sections:j.sections||[]}}
 
 /* ---------- events ---------- */
@@ -411,6 +413,13 @@ $('regroupGo').onclick=()=>{const L=$('regroup').value.trim().split(/[\s,+]+/).m
 $('nL').onclick=()=>{nudge(-.05);refreshLoop()};$('nl').onclick=()=>{nudge(-.01);refreshLoop()};$('nr').onclick=()=>{nudge(.01);refreshLoop()};$('nR').onclick=()=>{nudge(.05);refreshLoop()};
 $('flag').onclick=flag;
 $('audioFile').onchange=async e=>{unlock();const f=e.target.files[0];if(!f)return;$('audioName').textContent='Loading '+f.name+'…';const ab=await f.arrayBuffer();if(playing)stop();await useAudio(ab,f.name);pendingAudio=null;if(buf){try{await idbPut(songId,ab)}catch{}}e.target.value=''};
+function secIdx(){if(!S||!S.sections)return [];const f=S.first||1,N=S.bars.length;return S.sections.map(x=>({name:x.name,i:x.bar!=null?x.bar-f:Math.max(0,barAt((x.t||0)+0.05))})).filter(x=>x.i>=0&&x.i<N).sort((a,b)=>a.i-b.i)}
+function renderSecs(){const L=secIdx();$('secRow').innerHTML=L.map((x,k)=>'<button type="button" data-k="'+k+'">'+esc(x.name)+'</button>').join('');$('secRow').parentNode.style.display=L.length?'':'none'}
+function markSec(i){const L=secIdx();let c=-1;L.forEach((x,k)=>{if(x.i<=i)c=k});[...$('secRow').children].forEach((b,k)=>b.classList.toggle('cur',k===c))}
+function jumpSec(k){const L=secIdx();if(!L[k])return;const a=L[k].i,b=k+1<L.length?L[k+1].i:S.bars.length;sel=a;showSel();if($('secLoop').checked)setLoop(a,b);else if(loop&&loop.fix)clearLoop();if(playing)playFrom(a);else{pos=S.bars[a].t;drawNow(pos,true)}const c=document.querySelector('#bars .b[data-i="'+a+'"]');if(c)c.scrollIntoView({block:'nearest'});say(L[k].name+': bars '+bn(a)+'–'+bn(b-1)+($('secLoop').checked?', looping.':'.'))}
+$('secRow').addEventListener('click',e=>{const b=e.target.closest('button');if(b)jumpSec(+b.dataset.k)});
+$('secLoop').onchange=()=>{if(!$('secLoop').checked&&loop&&loop.fix)clearLoop()};
+$('delSong').onclick=async()=>{if(!S)return;if(!confirm('Remove "'+S.title+'" from this device? Its map and audio on this device will be deleted. Tap Save map for the Mac first if you want to keep your changes.'))return;try{localStorage.removeItem('mtp.map.'+songId);localStorage.removeItem('mtp.song')}catch{}try{const d=await idb();d.transaction('a','readwrite').objectStore('a').delete(songId)}catch{}location.reload()};
 $('songSel').onchange=e=>openSong(e.target.value);
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(toMetreTap()));say('Map copied. Paste it into a note or message to the Mac.')}catch{say('Copy was refused here.',1)}};
 $('dl').onclick=async()=>{const name=(S.title||'song').replace(/[^\w -]+/g,'')+' metre_map.json';const blob=new Blob([JSON.stringify(toMetreTap())],{type:'application/json'});
