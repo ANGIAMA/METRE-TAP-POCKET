@@ -76,9 +76,12 @@ input[type=range]{width:120px;accent-color:var(--one)}
 #dock{display:none}
 @media(max-width:899px){#dock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:5;gap:8px;align-items:center;padding:8px max(12px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));background:var(--panel);border-top:1px solid var(--line)}
 #dock b{font:800 26px/1 -apple-system,system-ui,sans-serif;min-width:2.2em}#dock span{font-size:13px;color:var(--soft);flex:1}#dock #dPlay{background:var(--one);border-color:var(--one);color:#fff;font-weight:700;min-width:84px}
-body{padding-bottom:84px}}
+main{padding-bottom:calc(var(--dockh,96px) + 24px + env(safe-area-inset-bottom,0px))!important}
+#dock button{white-space:nowrap;padding-left:10px;padding-right:10px}
+#dock{gap:6px!important}#dock #dPlay{min-width:64px!important}
+@media(max-width:420px){#dock span{display:none}#dock b{font-size:22px;min-width:1.6em}#dock button{padding-left:8px;padding-right:8px;font-size:14px}}}
 </style>
-<div id="dock" aria-label="Player controls"><b id="dBar">–</b><span id="dMet"></span><button id="dPrev" aria-label="Previous bar">◀</button><button id="dPlay">Play</button><button id="dNext" aria-label="Next bar">▶</button><button id="dSplit">Split here</button><button id="dPu">Pick-up</button></div>
+<div id="dock" aria-label="Player controls"><b id="dBar">–</b><span id="dMet"></span><button id="dPrev" aria-label="Previous bar">◀</button><button id="dPlay">Play</button><button id="dNext" aria-label="Next bar">▶</button><button id="dSplit">Split</button><button id="dPu">Pick-up</button></div>
 <main class="band">
 <section class="card" id="stage" aria-label="Player">
   <div id="readout">
@@ -420,6 +423,7 @@ function jumpSec(k){const L=secIdx();if(!L[k])return;const a=L[k].i,b=k+1<L.leng
 $('secRow').addEventListener('click',e=>{const b=e.target.closest('button');if(b)jumpSec(+b.dataset.k)});
 $('secLoop').onchange=()=>{if(!$('secLoop').checked&&loop&&loop.fix)clearLoop()};
 $('delSong').onclick=async()=>{if(!S)return;if(!confirm('Remove "'+S.title+'" from this device? Its map and audio on this device will be deleted. Tap Save map for the Mac first if you want to keep your changes.'))return;try{localStorage.removeItem('mtp.map.'+songId);localStorage.removeItem('mtp.song')}catch{}try{const d=await idb();d.transaction('a','readwrite').objectStore('a').delete(songId)}catch{}location.reload()};
+(function(){const d=$('dock');if(!d||!window.ResizeObserver)return;const set=()=>document.documentElement.style.setProperty('--dockh',(d.offsetHeight||96)+'px');new ResizeObserver(set).observe(d);set()})();
 $('songSel').onchange=e=>openSong(e.target.value);
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(toMetreTap()));say('Map copied. Paste it into a note or message to the Mac.')}catch{say('Copy was refused here.',1)}};
 $('dl').onclick=async()=>{const name=(S.title||'song').replace(/[^\w -]+/g,'')+' metre_map.json';const blob=new Blob([JSON.stringify(toMetreTap())],{type:'application/json'});
