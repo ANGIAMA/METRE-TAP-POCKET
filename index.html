@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>METRE TAP Pocket</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Metre Tap">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#121417">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#121417);--panel:light-dark(#ffffff,#1c1f23);--ink:light-dark(#111315,#f3f5f7);--soft:light-dark(#5a6168,#9aa3ab);--line:light-dark(#b9c1c8,#2e3338);--one:#e8251a;--beat:light-dark(#2a6fb0,#9fd3ff);--chip:light-dark(#eef1f4,#24282d);--ok:light-dark(#1d7a46,#62d394)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,"Segoe UI",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,.big{font-family:-apple-system,system-ui,sans-serif}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border:1px solid var(--line);background:var(--chip);border-radius:10px;padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--beat);outline-offset:2px}
+button:disabled{opacity:.4}
+.band{padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding-top:max(12px,env(safe-area-inset-top,0px));padding-bottom:10px;border-bottom:1px solid var(--line)}
+header h1{font-size:20px;margin:0;font-weight:800;letter-spacing:0}
+header .song{flex:1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 10px;max-width:100%}
+#save{font-size:13px;color:var(--soft)}
+</style>
+<header class="band">
+  <h1>METRE TAP Pocket</h1>
+  <div class="song"><select id="songSel" aria-label="Song"><option>Loading…</option></select><span id="save">Works offline</span></div>
+</header>
+
+<style>
+main{display:grid;gap:16px;padding-top:16px;padding-bottom:max(24px,env(safe-area-inset-bottom,0px));max-width:1240px;margin:0 auto}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h2{font-size:17px;margin:0 0 10px;font-weight:600}
+#stage{display:grid;gap:14px}
+#readout{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}
+#readout .big{font-size:clamp(64px,16vw,120px);line-height:.95;font-weight:800}
+#readout .of{color:var(--soft);font-size:18px}
+#meta{display:grid;gap:2px}
+#metre{font-family:-apple-system,system-ui,sans-serif;font-size:32px;font-weight:800;line-height:1.05}
+#count{color:var(--beat);font-size:18px;font-weight:600}
+#clock{color:var(--soft);font-size:14px;font-variant-numeric:tabular-nums}
+#dots{display:flex;gap:8px;flex-wrap:wrap;min-height:30px}
+#dots i{width:26px;height:26px;border-radius:50%;background:var(--chip);border:2px solid var(--line);display:block}
+#dots i.g{border-color:var(--beat)}
+#dots i.on{background:var(--beat);border-color:var(--beat)}
+#dots i.on.one{background:var(--one);border-color:var(--one)}
+#transport{display:flex;gap:8px;flex-wrap:wrap}
+#play{background:var(--one);border-color:var(--one);color:#fff;font-weight:700;min-width:110px}
+#transport .on{background:var(--beat);color:#0b1520;border-color:var(--beat)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row label{font-size:14px;color:var(--soft)}
+input[type=range]{width:120px;accent-color:var(--one)}
+#audioRow{border-top:1px solid var(--line);padding-top:12px}
+#audioName{font-size:14px;color:var(--soft)}
+.filebtn{display:inline-flex;align-items:center;min-height:44px;border:1px solid var(--line);background:var(--chip);border-radius:10px;padding:0 14px;cursor:pointer}
+.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
+#hint{font-size:13px;color:var(--soft);margin:0}
+</style>
+<main class="band">
+<section class="card" id="stage" aria-label="Player">
+  <div id="readout">
+    <div><span class="big" id="barNo">–</span><span class="of" id="barOf"></span></div>
+    <div id="meta"><span id="metre">–</span><span id="count"></span><span id="clock">0:00.00</span></div>
+  </div>
+  <div id="dots" aria-hidden="true"></div>
+  <div id="transport">
+    <button id="play">Play</button>
+    <button id="prev" aria-label="Previous bar">◀ Bar</button>
+    <button id="next" aria-label="Next bar">Bar ▶</button>
+    <button id="loopBtn">Loop</button>
+    <button id="mark">Mark this bar</button>
+  </div>
+  <div class="row">
+    <label for="loopLen">Loop length</label>
+    <select id="loopLen"><option value="1">1 bar</option><option value="2">2 bars</option><option value="4" selected>4 bars</option><option value="8">8 bars</option><option value="16">16 bars</option></select>
+    <label for="speed">Speed</label>
+    <select id="speed"><option value="1">100%</option><option value="0.85">85%</option><option value="0.75">75%</option></select>
+    <label><input type="checkbox" id="lead" checked> 1-bar lead-in</label>
+  </div>
+  <div class="row">
+    <label for="cv">Click</label><input type="range" id="cv" min="0" max="1" step="0.05" value="0.7">
+    <label for="sv">Song</label><input type="range" id="sv" min="0" max="1" step="0.05" value="0.8">
+    <label><input type="checkbox" id="grp"> Accent the groups (3+2+3)</label>
+  </div>
+  <div class="row" id="audioRow">
+    <span class="filebtn"><input type="file" id="audioFile" accept="audio/*,.mp3,.m4a,.wav">Load the song's audio</span>
+    <span id="audioName">No audio on this device yet.</span>
+  </div>
+  <p id="hint">On iPhone: if you hear nothing, switch off silent mode.</p>
+</section>
+
+<style>
+#edit .sel{font-family:-apple-system,system-ui,sans-serif;font-size:22px;font-weight:800;margin:0 0 6px}
+#edit .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin:8px 0 14px}
+#edit .grid button{padding:0}
+#edit .grid button.cur{background:var(--ink);color:var(--bg)}
+#edit .tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+#edit input[type=text]{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;width:11em}
+#edit small{display:block;color:var(--soft);font-size:13px;margin:4px 0 12px}
+#msg{min-height:1.5em;color:var(--ok);font-size:14px;margin:6px 0 0}
+#msg.err{color:var(--one)}
+</style>
+<section class="card" id="edit" aria-label="Correct the selected bar">
+  <h2>Correct</h2>
+  <p class="sel" id="selLabel">Tap a bar below</p>
+  <div class="tools">
+    <button id="fromHere">Play from this bar</button>
+    <button id="swap">Swap with next bar</button>
+    <button id="merge">Join with next bar</button>
+    <button id="undo">Undo</button>
+    <button id="redo">Redo</button>
+  </div>
+  <span style="font-size:14px;color:var(--soft)">Make this bar</span>
+  <div class="grid" id="lens"></div>
+  <div class="row">
+    <label for="regroup">Regroup from this bar</label>
+    <input type="text" id="regroup" inputmode="numeric" placeholder="8 8 6 6" autocomplete="off">
+    <button id="regroupGo">Apply</button>
+  </div>
+  <small>Lengths in crotchets. The new bars fill the same crotchets as the old ones; if they end inside a bar, what's left of that bar becomes its own bar.</small>
+  <div class="row">
+    <span style="font-size:14px;color:var(--soft)">Move this bar line</span>
+    <button id="nL">−0.05 s</button><button id="nl">−0.01 s</button><button id="nr">+0.01 s</button><button id="nR">+0.05 s</button>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <label for="note">Note</label>
+    <input type="text" id="note" placeholder="e.g. one feels late" autocomplete="off" style="flex:1;min-width:10em">
+    <button id="flag">Mark / unmark</button>
+  </div>
+  <p id="msg" role="status"></p>
+</section>
+
+<style>
+#mapCard{grid-column:1/-1}
+#legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--soft);margin-bottom:10px}
+#legend b{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+#bars{display:flex;flex-wrap:wrap;gap:6px}
+#bars .sec{flex-basis:100%;font-size:13px;font-weight:600;color:var(--soft);margin-top:8px}
+.b{min-height:52px;border-radius:9px;border:1px solid var(--line);background:var(--chip);padding:4px 6px;display:grid;align-content:center;justify-items:start;text-align:left;line-height:1.15;border-left-width:5px}
+.b span{font-size:12px;color:var(--soft)}
+.b strong{font-size:15px}
+.b.l6{border-left-color:#7fb3e6}.b.l8{border-left-color:#e8b13a}.b.l10{border-left-color:#c873d6}.b.lx{border-left-color:var(--soft)}
+.b.ch{background:light-dark(#fff1d6,#3a2f17)}
+.b.fl{box-shadow:inset 0 0 0 2px var(--one)}
+.b.now{background:var(--one);color:#fff;border-color:var(--one)}.b.now span{color:#fff}
+.b.sel{outline:3px solid var(--beat);outline-offset:1px}
+.b.inloop{border-bottom:3px solid var(--beat)}
+</style>
+<section class="card" id="mapCard" aria-label="Bar map">
+  <h2>Bar map</h2>
+  <div id="legend"><span><b style="background:#7fb3e6"></b>6/4</span><span><b style="background:#e8b13a"></b>8/4</span><span><b style="background:#c873d6"></b>10/4</span><span><b style="background:light-dark(#fff1d6,#3a2f17)"></b>changed here</span><span><b style="box-shadow:inset 0 0 0 2px var(--one)"></b>marked</span></div>
+  <div id="bars"></div>
+</section>
+
+<style>
+#changes ol{margin:0;padding-left:1.4em}
+#changes li{margin:3px 0}
+#changes .row{margin-top:12px}
+#empty{color:var(--soft);margin:0}
+</style>
+<section class="card" id="changes" aria-label="Changes and marks" style="grid-column:1/-1">
+  <h2>Changes and marks</h2>
+  <p id="empty">No changes yet.</p>
+  <ol id="chg"></ol>
+  <div class="row">
+    <button id="dl">Save map for the Mac</button>
+    <button id="copy">Copy map</button>
+    <span class="filebtn"><input type="file" id="mapFile" accept=".json,application/json">Load a map file</span>
+    <button id="starter">Load the Butterfly map</button>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const GRP={6:'3+3',8:'3+2+3',10:'3+2+3+2'};
+const n=m=>parseInt(String(m).split('/')[0],10)||4;
+const groups=m=>{const g=String(m).split(' ')[1];if(g&&g.includes('+')){const a=g.split('+').map(Number);if(a.reduce((x,y)=>x+y,0)===n(m))return a}return null};
+const autoCount=m=>{const g=groups(m);return g?g.map(k=>Array.from({length:k},(_,i)=>i+1).join('')).join('-'):''};
+const fmt=t=>{t=Math.max(0,t);const m=Math.floor(t/60);return m+':'+(t-m*60).toFixed(2).padStart(5,'0')};
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+
+/* ---------- state ---------- */
+let db=null,songId=ls.get('mtp.song')||'butterfly',S=null,undoS=[],redoS=[],sel=0,dirty=false,saving=false,unsub=null,dlr=null;
+// S = {title, unit, end, bars:[{t,m,c?,f?,note?}], base:[{t,m}], sections:[{t,name}]}
+
+const ends=()=>S.bars.map((b,i)=>i+1<S.bars.length?S.bars[i+1].t:S.end);
+function barAt(t){const B=S.bars;let lo=0,hi=B.length-1;if(t<B[0].t)return -1;while(lo<hi){const mid=(lo+hi+1)>>1;if(B[mid].t<=t)lo=mid;else hi=mid-1}return lo}
+function beats(i){const b=S.bars[i],e=ends()[i],k=n(b.m);return Array.from({length:k},(_,j)=>b.t+(e-b.t)*j/k)}
+
+/* ---------- editing ---------- */
+function snapshot(){return JSON.stringify(S.bars)}
+function commit(label){redoS=[];dirty=true;render();queueSave();say(label)}
+function push(){undoS.push(snapshot());if(undoS.length>100)undoS.shift()}
+function metreFor(len,wasGrouped){return wasGrouped&&GRP[len]?len+'/4 '+GRP[len]:len+'/4'}
+function regroup(i0,lens){
+  const B=S.bars,E=ends();const q=[];const cum=[0];
+  for(let k=i0;k<B.length;k++){const kk=n(B[k].m);for(let j=0;j<kk;j++)q.push(B[k].t+(E[k]-B[k].t)*j/kk);cum.push(cum[cum.length-1]+kk)}
+  q.push(S.end);
+  const tot=lens.reduce((a,b)=>a+b,0);if(!tot||tot>q.length-1)return say('Not enough bars after this one for that.',1);
+  let j=cum.findIndex(c=>c>=tot);const used=j;const rem=cum[j]-tot;
+  const grouped=B.slice(i0,i0+used).some(b=>groups(b.m));
+  const nb=[];let p=0;for(const L of lens){nb.push({t:+q[p].toFixed(3),m:metreFor(L,grouped)});p+=L}
+  if(rem>0)nb.push({t:+q[p].toFixed(3),m:metreFor(rem,grouped)});
+  // keep notes and marks on bars whose start did not move
+  for(const x of nb){const o=B.slice(i0,i0+used).find(b=>Math.abs(b.t-x.t)<0.002);if(o){if(o.f)x.f=1;if(o.note)x.note=o.note;if(o.c&&n(o.m)===n(x.m))x.c=o.c}}
+  push();B.splice(i0,used,...nb);return true;
+}
+function setLen(L){if(regroup(sel,[L]))commit('Bar '+(sel+1)+' is now '+L+'/4.')}
+function swap(){if(sel+1>=S.bars.length)return;const a=n(S.bars[sel].m),b=n(S.bars[sel+1].m);if(a===b)return say('Those two bars are already the same length.',1);if(regroup(sel,[b,a]))commit('Swapped bars '+(sel+1)+' and '+(sel+2)+': now '+b+'/4 then '+a+'/4.')}
+function merge(){if(sel+1>=S.bars.length)return;const L=n(S.bars[sel].m)+n(S.bars[sel+1].m);if(regroup(sel,[L]))commit('Bars '+(sel+1)+' and '+(sel+2)+' joined into one '+L+'/4 bar.')}
+function nudge(d){if(sel===0&&d<0&&S.bars[0].t+d<0)return;const B=S.bars,lo=sel?B[sel-1].t+0.05:0,hi=(sel+1<B.length?B[sel+1].t:S.end)-0.05,t=B[sel].t+d;if(t<lo||t>hi)return say('That would cross the next bar line.',1);push();B[sel].t=+t.toFixed(3);commit('Bar '+(sel+1)+' line moved to '+fmt(B[sel].t)+'.')}
+function flag(){push();const b=S.bars[sel];const note=$('note').value.trim();if(b.f&&!note){delete b.f;delete b.note}else{b.f=1;if(note)b.note=note}commit(b.f?'Bar '+(sel+1)+' marked.':'Mark removed from bar '+(sel+1)+'.')}
+function undo(){if(!undoS.length)return;redoS.push(snapshot());S.bars=JSON.parse(undoS.pop());dirty=true;render();queueSave();say('Undone.')}
+function redo(){if(!redoS.length)return;undoS.push(snapshot());S.bars=JSON.parse(redoS.pop());dirty=true;render();queueSave();say('Redone.')}
+function say(t,err){$('msg').textContent=t;$('msg').className=err?'err':'';return false}
+
+/* ---------- rendering ---------- */
+let chips=[];
+function render(){
+  if(!S)return;
+  const B=S.bars,E=ends(),base=S.base||[];
+  const baseKey=new Set(base.map(b=>b.t.toFixed(2)+'|'+n(b.m)));
+  const secs=(S.sections||[]).slice().sort((a,b)=>a.t-b.t);let si=0;const parts=[];
+  B.forEach((b,i)=>{
+    while(si<secs.length&&secs[si].t<=b.t+0.05){parts.push('<div class="sec">'+esc(secs[si].name)+'</div>');si++}
+    const L=n(b.m),cls=['b',L===6?'l6':L===8?'l8':L===10?'l10':'lx'];
+    if(base.length&&!baseKey.has(b.t.toFixed(2)+'|'+L))cls.push('ch');if(b.f)cls.push('fl');
+    parts.push('<button class="'+cls.join(' ')+'" data-i="'+i+'" style="width:'+(34+L*6)+'px" aria-label="Bar '+(i+1)+', '+L+' over 4"><strong>'+(i+1)+'</strong><span>'+L+'/4</span></button>');
+  });
+  $('bars').innerHTML=parts.join('');chips=[...$('bars').children].filter(e=>e.dataset.i);
+  // changes list
+  const ch=[];const cur=new Set(B.map(b=>b.t.toFixed(2)+'|'+n(b.m)));
+  B.forEach((b,i)=>{if(base.length&&!baseKey.has(b.t.toFixed(2)+'|'+n(b.m)))ch.push('<li>Bar '+(i+1)+' ('+fmt(b.t)+'): now '+n(b.m)+'/4</li>')});
+  base.forEach(b=>{if(!B.some(x=>Math.abs(x.t-b.t)<0.006))ch.push('<li>Bar line at '+fmt(b.t)+' removed</li>')});
+  B.forEach((b,i)=>{if(b.f)ch.push('<li><strong>Marked</strong> bar '+(i+1)+' ('+fmt(b.t)+')'+(b.note?': '+esc(b.note):'')+'</li>')});
+  $('chg').innerHTML=ch.join('');$('empty').hidden=ch.length>0;
+  $('lens').innerHTML=[3,4,5,6,7,8,9,10,12].map(L=>'<button data-l="'+L+'">'+L+'/4</button>').join('');
+  $('undo').disabled=!undoS.length;$('redo').disabled=!redoS.length;
+  showSel();drawNow(curT(),true);
+}
+function showSel(){
+  if(!S)return;sel=Math.min(sel,S.bars.length-1);const b=S.bars[sel];
+  $('selLabel').textContent='Bar '+(sel+1)+' · '+b.m.split(' ')[0]+' · '+fmt(b.t);
+  $('note').value=b.note||'';
+  [...$('lens').children].forEach(x=>x.classList.toggle('cur',+x.dataset.l===n(b.m)));
+  chips.forEach(c=>c.classList.toggle('sel',+c.dataset.i===sel));markLoop();
+}
+let lastBar=-2,lastBeat=-2;
+function drawNow(t,force){
+  if(!S)return;const i=Math.max(0,barAt(t));const b=S.bars[i];const bt=beats(i);let k=0;while(k+1<bt.length&&bt[k+1]<=t)k++;
+  $('clock').textContent=fmt(t);
+  if(i!==lastBar||force){
+    $('barNo').textContent=i+1;$('barOf').textContent=' / '+S.bars.length;$('metre').textContent=b.m.split(' ')[0];
+    $('count').textContent=b.c||autoCount(b.m)?'count '+(b.c||autoCount(b.m)):'';
+    const g=groups(b.m)||[];const starts=new Set();let a=0;g.forEach(x=>{starts.add(a);a+=x});
+    $('dots').innerHTML=bt.map((_,j)=>'<i class="'+(j===0?'one':'')+(starts.has(j)&&j?' g':'')+'"></i>').join('');
+    chips.forEach(c=>c.classList.toggle('now',+c.dataset.i===i));
+    if(playing&&chips[i]){const r=chips[i].getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)chips[i].scrollIntoView({block:'nearest'})}
+    lastBar=i;lastBeat=-1;
+  }
+  if(k!==lastBeat){const d=$('dots').children;for(let j=0;j<d.length;j++)d[j].classList.toggle('on',j===k&&t>=b.t);lastBeat=k}
+}
+
+/* ---------- audio ---------- */
+let ctx=null,buf=null,src=null,playing=false,ctx0=0,song0=0,rate=1,clickG,songG,timer=null,nextClick=0,loop=null,raf=0,pos=0;
+function ensureCtx(){if(!ctx){try{navigator.audioSession&&(navigator.audioSession.type='playback')}catch{}ctx=new (window.AudioContext||window.webkitAudioContext)();clickG=ctx.createGain();songG=ctx.createGain();clickG.gain.value=+$('cv').value;songG.gain.value=+$('sv').value;clickG.connect(ctx.destination);songG.connect(ctx.destination)}return ctx}
+const curT=()=>playing?song0+(ctx.currentTime-ctx0)*rate:pos;
+function clickAt(when,kind){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=kind===2?1760:kind===1?1320:1000;const a=kind===2?1:kind===1?.55:.35;g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(a,when+.002);g.gain.exponentialRampToValueAtTime(.001,when+(kind===2?.09:.05));o.connect(g);g.connect(clickG);o.start(when);o.stop(when+.1)}
+function allBeats(){const out=[];const E=ends();const acc=$('grp').checked;S.bars.forEach((b,i)=>{const k=n(b.m),g=groups(b.m),st=new Set();let a=0;(g||[]).forEach(x=>{st.add(a);a+=x});for(let j=0;j<k;j++)out.push([b.t+(E[i]-b.t)*j/k,j===0?2:(acc&&st.has(j)?1:0)])});return out}
+let BEATS=[];
+function startSrc(at,from){src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=rate;src.connect(songG);src.start(at,Math.max(0,from));const s=src;src.onended=()=>{if(s===src&&playing&&!loop)stop()}}
+function play(from){
+  if(!S)return;ensureCtx();ctx.resume();rate=+$('speed').value;BEATS=allBeats();
+  if(from==null)from=pos;
+  ctx0=ctx.currentTime+0.08;song0=from;playing=true;
+  if(buf)startSrc(ctx0,from);else say('No audio loaded on this device: playing the click only.',1);
+  nextClick=BEATS.findIndex(b=>b[0]>=from-0.001);if(nextClick<0)nextClick=BEATS.length;
+  $('play').textContent='Pause';clearInterval(timer);timer=setInterval(sched,25);sched();cancelAnimationFrame(raf);tick();
+}
+function stop(){if(!playing)return;pos=curT();playing=false;try{src&&src.stop()}catch{}src=null;clearInterval(timer);cancelAnimationFrame(raf);$('play').textContent='Play';drawNow(pos,true)}
+function sched(){
+  const ahead=ctx.currentTime+0.15;
+  for(;;){
+    // loop boundary
+    if(loop){const bEnd=ctx0+(loop.b-song0)/rate;if(bEnd<=ahead){if(src){try{src.stop(bEnd)}catch{}}ctx0=bEnd;song0=loop.a;if(buf)startSrc(bEnd,loop.a);nextClick=BEATS.findIndex(b=>b[0]>=loop.a-0.001);continue}}
+    if(nextClick>=BEATS.length)break;const [t,kind]=BEATS[nextClick];if(loop&&t>=loop.b-0.001)break;
+    const when=ctx0+(t-song0)/rate;if(when>ahead)break;if(when>=ctx.currentTime-0.01)clickAt(Math.max(when,ctx.currentTime),kind);nextClick++;
+  }
+  if(!buf&&nextClick>=BEATS.length&&!loop&&curT()>S.end)stop();
+}
+function tick(){drawNow(curT());raf=requestAnimationFrame(tick)}
+function playFrom(i){const lead=$('lead').checked&&i>0?S.bars[i-1].t:S.bars[i].t;if(playing)stop();if(loop)setLoop(i);play(lead)}
+function setLoop(i){const L=+$('loopLen').value,j=Math.min(S.bars.length,i+L);loop={i,j,a:S.bars[i].t,b:j<S.bars.length?S.bars[j].t:S.end};$('loopBtn').classList.add('on');$('loopBtn').textContent='Loop bars '+(i+1)+'–'+j;markLoop()}
+function clearLoop(){loop=null;$('loopBtn').classList.remove('on');$('loopBtn').textContent='Loop';markLoop()}
+function markLoop(){chips.forEach(c=>{const i=+c.dataset.i;c.classList.toggle('inloop',!!loop&&i>=loop.i&&i<loop.j)})}
+function refreshLoop(){if(loop)setLoop(Math.min(loop.i,S.bars.length-1));if(playing){const t=curT();stop();play(t)}}
+
+/* audio file, remembered on this device */
+const idb=()=>new Promise((res,rej)=>{try{const r=indexedDB.open('mtp-audio',1);r.onupgradeneeded=()=>r.result.createObjectStore('a');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
+async function idbPut(k,v){const d=await idb();return new Promise(r=>{const tx=d.transaction('a','readwrite');tx.objectStore('a').put(v,k);tx.oncomplete=()=>r(true);tx.onerror=()=>r(false)})}
+async function idbGet(k){const d=await idb();return new Promise(r=>{const q=d.transaction('a').objectStore('a').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}
+async function useAudio(ab,name){ensureCtx();try{buf=await ctx.decodeAudioData(ab.slice(0));$('audioName').textContent=name+' · '+fmt(buf.duration)}catch{buf=null;$('audioName').textContent='That file could not be played. Try an MP3.'}}
+async function loadCachedAudio(){try{const v=await idbGet(songId);if(v){$('audioName').textContent='Audio saved on this device. Tap Play.';pendingAudio=v}else{$('audioName').textContent='No audio on this device yet.'}}catch{$('audioName').textContent='No audio on this device yet.'}}
+let pendingAudio=null;
+
+/* ---------- saving: account (db) with device fallback ---------- */
+function setStatus(t){$('save').textContent=t}
+function docData(){return {title:S.title,unit:S.unit||4,end:S.end,bars:S.bars,base:S.base||[],sections:S.sections||[],updated:Date.now()}}
+let saveT=0;
+function queueSave(){ls.set('mtp.map.'+songId,docData());dirty=false;setStatus('Saved on this device · '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}))}
+async function saveNow(){return;if(!db||!dirty)return;if(saving){queueSave();return}saving=true;const d=docData();try{await db.doc('songs/'+songId).set(d);dirty=false;setStatus('Saved to your account · '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}))}catch(e){setStatus('Not saved to your account: kept on this device')}saving=false}
+function adopt(d,why){S={title:d.title||songId,unit:d.unit||4,end:d.end,bars:(d.bars||[]).map(b=>({...b})),base:(d.base||[]).map(b=>({...b})),sections:d.sections||[]};lastBar=-2;render();if(why)setStatus(why)}
+async function listSongs(){
+  try{const opts=[];for(let k=0;k<localStorage.length;k++){const key=localStorage.key(k);if(key.startsWith('mtp.map.')){const d=ls.get(key);opts.push([key.slice(8),(d&&d.title)||key.slice(8)])}}
+  if(!opts.length)$('songSel').innerHTML='<option>No songs yet</option>';else{$('songSel').innerHTML=opts.map(([id,t])=>'<option value="'+esc(id)+'"'+(id===songId?' selected':'')+'>'+esc(t)+'</option>').join('')}}catch{}
+}
+function openSong(id){
+  songId=id;ls.set('mtp.song',id);undoS=[];redoS=[];sel=0;if(playing)stop();clearLoop();pos=0;buf=null;pendingAudio=null;loadCachedAudio();
+  const local=ls.get('mtp.map.'+id);if(local)adopt(local,'Saved on this device');
+  if(unsub){try{unsub()}catch{}unsub=null}
+  if(db){
+    let got=false;const to=setTimeout(()=>{if(!got&&!S)setStatus('Your account is slow to answer: working on this device')},10000);
+    try{unsub=db.doc('songs/'+id).onSnapshot(s=>{got=true;clearTimeout(to);
+      if(!s.exists){if(!s.metadata||!s.metadata.fromCache){if(S&&local)setStatus('Saved on this device');else setStatus('No map for this song yet: load a map file')}return}
+      const d=s.data();if(dirty&&S)return; // keep local edits until saved
+      if(!S||JSON.stringify(d.bars)!==JSON.stringify(S.bars)){adopt(d,'Saved to your account');}else setStatus('Saved to your account')
+    },()=>{clearTimeout(to);setStatus('Could not reach your account: working on this device')})}catch{setStatus('Working on this device')}
+  }else if(!local)setStatus('No map yet: load a map file or the Butterfly map');
+}
+
+/* ---------- import / export ---------- */
+function toMetreTap(){const counts={};S.bars.forEach((b,i)=>{if(b.c)counts[String(i)]=b.c});return {unit:S.unit||4,bars:S.bars.map(b=>[b.t,b.m]),end:S.end,counts}}
+function fromMetreTap(j,name){const bars=(j.bars||[]).map((b,i)=>Array.isArray(b)?{t:+b[0],m:String(b[1])}:{t:+b.t,m:String(b.m)});const c=j.counts||{};bars.forEach((b,i)=>{if(c[String(i)])b.c=c[String(i)]});if(!bars.length||!(j.end>0))throw 0;return {title:name,unit:j.unit||4,end:+j.end,bars,base:bars.map(b=>({t:b.t,m:b.m})),sections:j.sections||[]}}
+
+/* ---------- events ---------- */
+$('bars').addEventListener('click',e=>{const c=e.target.closest('.b');if(!c)return;sel=+c.dataset.i;showSel();if(!playing){pos=S.bars[sel].t;drawNow(pos,true)}});
+$('bars').addEventListener('dblclick',e=>{const c=e.target.closest('.b');if(c)playFrom(+c.dataset.i)});
+$('lens').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setLen(+b.dataset.l);refreshLoop()}});
+$('play').onclick=()=>{if(pendingAudio){const a=pendingAudio;pendingAudio=null;useAudio(a,'Audio saved on this device').then(()=>{playing?null:play()});return}playing?stop():play()};
+$('prev').onclick=()=>{const i=Math.max(0,barAt(curT())-(curT()-S.bars[Math.max(0,barAt(curT()))].t<0.4?1:0));if(playing){stop();play(S.bars[i].t)}else{pos=S.bars[i].t;sel=i;showSel();drawNow(pos,true)}};
+$('next').onclick=()=>{const i=Math.min(S.bars.length-1,barAt(curT())+1);if(playing){stop();play(S.bars[i].t)}else{pos=S.bars[i].t;sel=i;showSel();drawNow(pos,true)}};
+$('loopBtn').onclick=()=>{if(loop){clearLoop();if(playing){const t=curT();stop();play(t)}}else{setLoop(sel);if(playing)playFrom(sel)}};
+$('loopLen').onchange=()=>{if(loop)refreshLoop()};
+$('speed').onchange=()=>{if(playing){const t=curT();stop();play(t)}};
+$('grp').onchange=()=>{if(playing){const t=curT();stop();play(t)}};
+$('cv').oninput=e=>{if(clickG)clickG.gain.value=+e.target.value};
+$('sv').oninput=e=>{if(songG)songG.gain.value=+e.target.value};
+$('mark').onclick=()=>{sel=Math.max(0,barAt(curT()));push();const b=S.bars[sel];b.f=1;commit('Marked bar '+(sel+1)+'. Add a note under Correct if you like.')};
+$('fromHere').onclick=()=>playFrom(sel);
+$('swap').onclick=()=>{swap();refreshLoop()};
+$('merge').onclick=()=>{merge();refreshLoop()};
+$('undo').onclick=()=>{undo();refreshLoop()};$('redo').onclick=()=>{redo();refreshLoop()};
+$('regroupGo').onclick=()=>{const L=$('regroup').value.trim().split(/[\s,+]+/).map(Number).filter(x=>x>0&&x<=16);if(!L.length)return say('Type the bar lengths, e.g. 8 8 6 6.',1);if(regroup(sel,L)){commit('Regrouped from bar '+(sel+1)+': '+L.join(' + ')+'.');refreshLoop()}};
+$('nL').onclick=()=>{nudge(-.05);refreshLoop()};$('nl').onclick=()=>{nudge(-.01);refreshLoop()};$('nr').onclick=()=>{nudge(.01);refreshLoop()};$('nR').onclick=()=>{nudge(.05);refreshLoop()};
+$('flag').onclick=flag;
+$('audioFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('audioName').textContent='Loading '+f.name+'…';const ab=await f.arrayBuffer();if(playing)stop();await useAudio(ab,f.name);pendingAudio=null;if(buf){try{await idbPut(songId,ab)}catch{}}e.target.value=''};
+$('songSel').onchange=e=>openSong(e.target.value);
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(toMetreTap()));say('Map copied. Paste it into a note or message to the Mac.')}catch{say('Copy was refused here.',1)}};
+$('dl').onclick=async()=>{const name=(S.title||'song').replace(/[^\w -]+/g,'')+' metre_map.json';const blob=new Blob([JSON.stringify(toMetreTap())],{type:'application/json'});
+  try{const f=new File([blob],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return say('Map shared. Put it in the job’s work folder as metre_map.json.')}}catch(e){if(e&&e.name==='AbortError')return say('Cancelled.',1)}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);say('Map saved to Downloads. Put it in the job’s work folder as metre_map.json.')};
+$('starter').onclick=async()=>{try{const j=await (await fetch('maps/butterfly.json')).json();if(ls.get('mtp.map.butterfly')&&!window.confirm('Replace your saved Butterfly map with the starting one?'))return;ls.set('mtp.map.butterfly',j);await listSongs();if(![...$('songSel').options].some(o=>o.value==='butterfly'))$('songSel').insertAdjacentHTML('beforeend','<option value="butterfly">Butterfly</option>');$('songSel').value='butterfly';openSong('butterfly');say('Butterfly map loaded.')}catch{say('Could not load the starting map.',1)}};
+$('mapFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());const name=f.name.replace(/\.json$/i,'').replace(/[_-]?metre_map.*$/i,'')||'Song';const id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'song';const d=fromMetreTap(j,name);songId=id;ls.set('mtp.song',id);adopt(d,'');dirty=true;queueSave();await saveNow();await listSongs();await listSongs();if(![...$('songSel').options].some(o=>o.value===id))$('songSel').insertAdjacentHTML('beforeend','<option value="'+esc(id)+'" selected>'+esc(name)+'</option>');openSong(id);say('Loaded the map for '+name+'.')}catch{say('That file is not a METRE TAP map.',1)}e.target.value=''};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.code==='Space'){e.preventDefault();$('play').click()}else if(e.key==='ArrowRight')$('next').click();else if(e.key==='ArrowLeft')$('prev').click();else if(e.key==='m')$('mark').click()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
+
+/* ---------- start ---------- */
+(async()=>{await listSongs();openSong(songId);if(navigator.storage&&navigator.storage.persist){try{await navigator.storage.persist()}catch{}}})();
+if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+}
+</script>
+</body>
+</html>
