@@ -76,7 +76,7 @@ input[type=range]{width:120px;accent-color:var(--one)}
 #dock b{font:800 26px/1 -apple-system,system-ui,sans-serif;min-width:2.2em}#dock span{font-size:13px;color:var(--soft);flex:1}#dock #dPlay{background:var(--one);border-color:var(--one);color:#fff;font-weight:700;min-width:84px}
 body{padding-bottom:84px}}
 </style>
-<div id="dock" aria-label="Player controls"><b id="dBar">–</b><span id="dMet"></span><button id="dPrev" aria-label="Previous bar">◀</button><button id="dPlay">Play</button><button id="dNext" aria-label="Next bar">▶</button><button id="dSplit">Split here</button></div>
+<div id="dock" aria-label="Player controls"><b id="dBar">–</b><span id="dMet"></span><button id="dPrev" aria-label="Previous bar">◀</button><button id="dPlay">Play</button><button id="dNext" aria-label="Next bar">▶</button><button id="dSplit">Split here</button><button id="dPu">Pick-up</button></div>
 <main class="band">
 <section class="card" id="stage" aria-label="Player">
   <div id="readout">
@@ -126,6 +126,7 @@ body{padding-bottom:84px}}
 #edit small{display:block;color:var(--soft);font-size:13px;margin:4px 0 12px}
 #msg{min-height:1.5em;color:var(--ok);font-size:14px;margin:6px 0 0}
 #msg.err{color:var(--one)}
+.b .pu{font-style:normal;font-size:10px;color:#b8860b;display:block;line-height:1}
 </style>
 <section class="card" id="edit" aria-label="Correct the selected bar">
   <h2>Correct</h2>
@@ -135,6 +136,8 @@ body{padding-bottom:84px}}
     <button id="swap">Swap with next bar</button>
     <button id="merge">Join with next bar</button>
     <button id="pauseb">Pause bar (no click)</button>
+    <button id="puHere">Pick-up here</button>
+    <button id="puClear">Clear pick-up</button>
     <button id="split">Split bar here</button>
     <button id="undo">Undo</button>
     <button id="redo">Redo</button>
@@ -205,6 +208,7 @@ body{padding-bottom:84px}}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const GRP={6:'3+3',8:'3+2+3',10:'3+2+3+2'};
+const fr=x=>{const w=Math.floor(x),h=x-w>0.25;return (w?w:'')+(h?'½':'')||'0'};
 const isPause=m=>/ pause$/i.test(String(m));
 const n=m=>parseInt(String(m).split('/')[0],10)||4;
 const groups=m=>{const g=String(m).split(' ')[1];if(g&&g.includes('+')){const a=g.split('+').map(Number);if(a.reduce((x,y)=>x+y,0)===n(m))return a}return null};
@@ -258,13 +262,14 @@ function render(){
     while(si<secs.length&&secs[si].t<=b.t+0.05){parts.push('<div class="sec">'+esc(secs[si].name)+'</div>');si++}
     const L=n(b.m),cls=['b',isPause(b.m)?'lp':L===6?'l6':L===8?'l8':L===10?'l10':'lx'];
     if(base.length&&!baseKey.has(b.t.toFixed(2)+'|'+L))cls.push('ch');if(b.f)cls.push('fl');
-    parts.push('<button class="'+cls.join(' ')+'" data-i="'+i+'" style="width:'+(34+L*6)+'px" aria-label="Bar '+(i+1)+', '+L+' over 4"><strong>'+(i+1)+'</strong><span>'+(isPause(b.m)?'𝄐 pause':L+'/4')+'</span></button>');
+    parts.push('<button class="'+cls.join(' ')+'" data-i="'+i+'" style="width:'+(34+L*6)+'px" aria-label="Bar '+(i+1)+', '+L+' over 4"><strong>'+(i+1)+'</strong><span>'+(isPause(b.m)?'𝄐 pause':L+'/4')+'</span>'+(b.pu?'<em class="pu">↗ '+fr(b.pu)+'</em>':'')+'</button>');
   });
   $('bars').innerHTML=parts.join('');chips=[...$('bars').children].filter(e=>e.dataset.i);
   // changes list
   const ch=[];const cur=new Set(B.map(b=>b.t.toFixed(2)+'|'+n(b.m)));
   B.forEach((b,i)=>{if(base.length&&!baseKey.has(b.t.toFixed(2)+'|'+n(b.m)))ch.push('<li>Bar '+(i+1)+' ('+fmt(b.t)+'): now '+n(b.m)+'/4</li>')});
   base.forEach(b=>{if(!B.some(x=>Math.abs(x.t-b.t)<0.006))ch.push('<li>Bar line at '+fmt(b.t)+' removed</li>')});
+  B.forEach((b,i)=>{if(b.pu)ch.push('<li><strong>Pick-up</strong> into bar '+(i+1)+': '+fr(b.pu)+' beat'+(b.pu>1?'s':'')+' before the 1</li>')});
   B.forEach((b,i)=>{if(b.f)ch.push('<li><strong>Marked</strong> bar '+(i+1)+' ('+fmt(b.t)+')'+(b.note?': '+esc(b.note):'')+'</li>')});
   $('chg').innerHTML=ch.join('');$('empty').hidden=ch.length>0;
   $('lens').innerHTML=[3,4,5,6,7,8,9,10,12].map(L=>'<button data-l="'+L+'">'+L+'/4</button>').join('');
@@ -273,7 +278,7 @@ function render(){
 }
 function showSel(){
   if(!S)return;sel=Math.min(sel,S.bars.length-1);const b=S.bars[sel];
-  $('selLabel').textContent='Bar '+(sel+1)+' · '+b.m.split(' ')[0]+' · '+fmt(b.t);
+  $('selLabel').textContent='Bar '+(sel+1)+' · '+b.m.split(' ')[0]+' · '+fmt(b.t)+(b.pu?' · pick-up '+fr(b.pu):'');
   $('note').value=b.note||'';
   [...$('lens').children].forEach(x=>x.classList.toggle('cur',+x.dataset.l===n(b.m)));
   chips.forEach(c=>c.classList.toggle('sel',+c.dataset.i===sel));markLoop();
@@ -284,7 +289,7 @@ function drawNow(t,force){
   $('clock').textContent=fmt(t);
   if(i!==lastBar||force){
     $('barNo').textContent=i+1;$('dBar').textContent=i+1;$('dMet').textContent=isPause(b.m)?'𝄐 pause':b.m.split(' ')[0];$('barOf').textContent=' / '+S.bars.length;$('metre').textContent=b.m.split(' ')[0];
-    $('count').textContent=b.c||autoCount(b.m)?(isPause(b.m)&&!b.c?'':'count ')+(b.c||autoCount(b.m)):'';if(isPause(b.m))$('metre').textContent='𝄐 pause';
+    $('count').textContent=b.c||autoCount(b.m)?(isPause(b.m)&&!b.c?'':'count ')+(b.c||autoCount(b.m)):'';if(isPause(b.m))$('metre').textContent='𝄐 pause';if(b.pu)$('count').textContent+=($('count').textContent?' · ':'')+'pick-up '+fr(b.pu)+' into the 1';
     const g=groups(b.m)||[];const starts=new Set();let a=0;g.forEach(x=>{starts.add(a);a+=x});
     $('dots').innerHTML=isPause(b.m)?'':bt.map((_,j)=>'<i class="'+(j===0?'one':'')+(starts.has(j)&&j?' g':'')+'"></i>').join('');
     chips.forEach(c=>c.classList.toggle('now',+c.dataset.i===i));
@@ -301,8 +306,8 @@ let keep=null;function unlock(){try{if(!keep){keep=new Audio('data:audio/wav;bas
 ['touchend','click'].forEach(ev=>document.addEventListener(ev,unlock,{capture:true}));
 let clickOff=(ls.get('mtp.clickOff')||0)/1000;
 const curT=()=>playing?song0+(ctx.currentTime-ctx0)*rate:pos;
-function clickAt(when,kind){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=kind===3?660:kind===2?1760:kind===1?1320:1000;const a=kind===3?1:kind===2?1:kind===1?.55:.35;g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(a,when+.002);g.gain.exponentialRampToValueAtTime(.001,when+(kind===3?.25:kind===2?.09:.05));o.connect(g);g.connect(clickG);o.start(when);o.stop(when+(kind===3?.3:.1))}
-function allBeats(){const out=[];const E=ends();const acc=$('grp').checked;S.bars.forEach((b,i)=>{if(isPause(b.m))return;const cue=i>0&&isPause(S.bars[i-1].m);const k=n(b.m),g=groups(b.m),st=new Set();let a=0;(g||[]).forEach(x=>{st.add(a);a+=x});for(let j=0;j<k;j++)out.push([b.t+(E[i]-b.t)*j/k,j===0?(cue?3:2):(acc&&st.has(j)?1:0)])});return out}
+function clickAt(when,kind){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=kind===4?2400:kind===3?660:kind===2?1760:kind===1?1320:1000;const a=kind===4?.45:kind===3?1:kind===2?1:kind===1?.55:.35;g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(a,when+.002);g.gain.exponentialRampToValueAtTime(.001,when+(kind===3?.25:kind===2?.09:.05));o.connect(g);g.connect(clickG);o.start(when);o.stop(when+(kind===3?.3:.1))}
+function allBeats(){const out=[];const E=ends();const acc=$('grp').checked;S.bars.forEach((b,i)=>{if(isPause(b.m))return;const cue=i>0&&isPause(S.bars[i-1].m);const k=n(b.m),g=groups(b.m),st=new Set();let a=0;(g||[]).forEach(x=>{st.add(a);a+=x});if(b.pu){const pl=i>0?(b.t-S.bars[i-1].t)/n(S.bars[i-1].m):(E[i]-b.t)/k;out.push([b.t-b.pu*pl,4])}for(let j=0;j<k;j++)out.push([b.t+(E[i]-b.t)*j/k,j===0?(cue?3:2):(acc&&st.has(j)?1:0)])});return out.sort((x,y)=>x[0]-y[0])}
 let BEATS=[];
 function startSrc(at,from){src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=rate;src.connect(songG);src.start(at,Math.max(0,from));const s=src;src.onended=()=>{if(s===src&&playing&&!loop)stop()}}
 function play(from){
@@ -365,8 +370,8 @@ function openSong(id){
 }
 
 /* ---------- import / export ---------- */
-function toMetreTap(){const counts={};S.bars.forEach((b,i)=>{if(b.c)counts[String(i)]=b.c});return {unit:S.unit||4,bars:S.bars.map(b=>[b.t,b.m]),end:S.end,counts}}
-function fromMetreTap(j,name){const bars=(j.bars||[]).map((b,i)=>Array.isArray(b)?{t:+b[0],m:String(b[1])}:{t:+b.t,m:String(b.m)});const c=j.counts||{};bars.forEach((b,i)=>{if(c[String(i)])b.c=c[String(i)]});if(!bars.length||!(j.end>0))throw 0;return {title:name,unit:j.unit||4,end:+j.end,bars,base:bars.map(b=>({t:b.t,m:b.m})),sections:j.sections||[]}}
+function toMetreTap(){const counts={};S.bars.forEach((b,i)=>{if(b.c)counts[String(i)]=b.c});const pickups={};S.bars.forEach((b,i)=>{if(b.pu)pickups[String(i)]=b.pu});return {unit:S.unit||4,bars:S.bars.map(b=>[b.t,b.m]),end:S.end,counts,pickups}}
+function fromMetreTap(j,name){const bars=(j.bars||[]).map((b,i)=>Array.isArray(b)?{t:+b[0],m:String(b[1])}:{t:+b.t,m:String(b.m)});const c=j.counts||{};bars.forEach((b,i)=>{if(c[String(i)])b.c=c[String(i)]});const pu=j.pickups||{};bars.forEach((b,i)=>{if(pu[String(i)])b.pu=+pu[String(i)]});if(!bars.length||!(j.end>0))throw 0;return {title:name,unit:j.unit||4,end:+j.end,bars,base:bars.map(b=>({t:b.t,m:b.m})),sections:j.sections||[]}}
 
 /* ---------- events ---------- */
 $('bars').addEventListener('click',e=>{const c=e.target.closest('.b');if(!c)return;sel=+c.dataset.i;showSel();if(!playing){pos=S.bars[sel].t;drawNow(pos,true)}});
@@ -394,6 +399,9 @@ function splitHere(){if(!S)return;const t=curT(),i=Math.max(0,barAt(t)),bt=beats
 $('split').onclick=splitHere;$('dSplit').onclick=splitHere;
 $('dPlay').onclick=()=>$('play').click();$('dPrev').onclick=()=>$('prev').click();$('dNext').onclick=()=>$('next').click();
 $('pauseb').onclick=()=>{push();const b=S.bars[sel];if(isPause(b.m)){b.m=b.m.replace(/ pause$/i,'');commit('Bar '+(sel+1)+' is counted in time again.')}else{b.m=b.m.split(' ')[0]+' pause';commit('Bar '+(sel+1)+' is now a pause bar: no click. A low cue sound plays on the next bar\'s 1.')}refreshLoop()};
+function pickupHere(){if(!S)return;const t=curT();let i=barAt(t)+1;const cur=Math.max(0,barAt(t));if(i<S.bars.length&&S.bars[cur]&&t-S.bars[cur].t<0.08)i=cur;if(i>=S.bars.length)return say('No bar after this point.',1);const b=S.bars[i];const pl=i>0?(b.t-S.bars[i-1].t)/n(S.bars[i-1].m):(ends()[i]-b.t)/n(b.m);let pu=Math.round((b.t-t)/pl*2)/2;if(pu<0.5)pu=0.5;if(pu>4)return say('That is more than 4 beats before the next 1. Pause nearer the bar line and try again.',1);push();b.pu=pu;sel=i;commit('Pick-up of '+fr(pu)+' beat'+(pu>1?'s':'')+' into bar '+(i+1)+'. Bar lines unchanged; a high tick marks where the pick-up starts.');refreshLoop()}
+$('puHere').onclick=pickupHere;$('dPu').onclick=pickupHere;
+$('puClear').onclick=()=>{const b=S&&S.bars[sel];if(!b||!b.pu)return say('Bar '+(sel+1)+' has no pick-up.',1);push();delete b.pu;commit('Pick-up into bar '+(sel+1)+' cleared.');refreshLoop()};
 $('fromHere').onclick=()=>playFrom(sel);
 $('swap').onclick=()=>{swap();refreshLoop()};
 $('merge').onclick=()=>{merge();refreshLoop()};
