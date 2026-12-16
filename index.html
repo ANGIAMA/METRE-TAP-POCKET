@@ -281,13 +281,15 @@ function drawNow(t,force){
 /* ---------- audio ---------- */
 let ctx=null,buf=null,src=null,playing=false,ctx0=0,song0=0,rate=1,clickG,songG,timer=null,nextClick=0,loop=null,raf=0,pos=0;
 function ensureCtx(){if(!ctx){try{navigator.audioSession&&(navigator.audioSession.type='playback')}catch{}ctx=new (window.AudioContext||window.webkitAudioContext)();clickG=ctx.createGain();songG=ctx.createGain();clickG.gain.value=+$('cv').value;songG.gain.value=+$('sv').value;clickG.connect(ctx.destination);songG.connect(ctx.destination)}return ctx}
+function unlock(){try{ensureCtx();if(ctx.state!=='running')ctx.resume();const b=ctx.createBuffer(1,1,22050),s=ctx.createBufferSource();s.buffer=b;s.connect(ctx.destination);s.start(0)}catch{}}
+['touchend','click'].forEach(ev=>document.addEventListener(ev,unlock,{capture:true}));
 const curT=()=>playing?song0+(ctx.currentTime-ctx0)*rate:pos;
 function clickAt(when,kind){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=kind===2?1760:kind===1?1320:1000;const a=kind===2?1:kind===1?.55:.35;g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(a,when+.002);g.gain.exponentialRampToValueAtTime(.001,when+(kind===2?.09:.05));o.connect(g);g.connect(clickG);o.start(when);o.stop(when+.1)}
 function allBeats(){const out=[];const E=ends();const acc=$('grp').checked;S.bars.forEach((b,i)=>{const k=n(b.m),g=groups(b.m),st=new Set();let a=0;(g||[]).forEach(x=>{st.add(a);a+=x});for(let j=0;j<k;j++)out.push([b.t+(E[i]-b.t)*j/k,j===0?2:(acc&&st.has(j)?1:0)])});return out}
 let BEATS=[];
 function startSrc(at,from){src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=rate;src.connect(songG);src.start(at,Math.max(0,from));const s=src;src.onended=()=>{if(s===src&&playing&&!loop)stop()}}
 function play(from){
-  if(!S)return;ensureCtx();ctx.resume();rate=+$('speed').value;BEATS=allBeats();
+  if(!S)return say('No bar map yet: load the map first.',1);ensureCtx();ctx.resume();rate=+$('speed').value;BEATS=allBeats();
   if(from==null)from=pos;
   ctx0=ctx.currentTime+0.08;song0=from;playing=true;
   if(buf)startSrc(ctx0,from);else say('No audio loaded on this device: playing the click only.',1);
@@ -316,7 +318,7 @@ function refreshLoop(){if(loop)setLoop(Math.min(loop.i,S.bars.length-1));if(play
 const idb=()=>new Promise((res,rej)=>{try{const r=indexedDB.open('mtp-audio',1);r.onupgradeneeded=()=>r.result.createObjectStore('a');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
 async function idbPut(k,v){const d=await idb();return new Promise(r=>{const tx=d.transaction('a','readwrite');tx.objectStore('a').put(v,k);tx.oncomplete=()=>r(true);tx.onerror=()=>r(false)})}
 async function idbGet(k){const d=await idb();return new Promise(r=>{const q=d.transaction('a').objectStore('a').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}
-async function useAudio(ab,name){ensureCtx();try{buf=await ctx.decodeAudioData(ab.slice(0));$('audioName').textContent=name+' · '+fmt(buf.duration)}catch{buf=null;$('audioName').textContent='That file could not be played. Try an MP3.'}}
+async function useAudio(ab,name){ensureCtx();try{buf=await ctx.decodeAudioData(ab.slice(0));$('audioName').textContent=name+' · '+fmt(buf.duration)+' · ready';say('Audio loaded. Tap Play to start it with the click.');$('play').scrollIntoView({block:'center'})}catch{buf=null;$('audioName').textContent='That file could not be played. Try an MP3.'}}
 async function loadCachedAudio(){try{const v=await idbGet(songId);if(v){$('audioName').textContent='Audio saved on this device. Tap Play.';pendingAudio=v}else{$('audioName').textContent='No audio on this device yet.'}}catch{$('audioName').textContent='No audio on this device yet.'}}
 let pendingAudio=null;
 
@@ -353,7 +355,7 @@ function fromMetreTap(j,name){const bars=(j.bars||[]).map((b,i)=>Array.isArray(b
 $('bars').addEventListener('click',e=>{const c=e.target.closest('.b');if(!c)return;sel=+c.dataset.i;showSel();if(!playing){pos=S.bars[sel].t;drawNow(pos,true)}});
 $('bars').addEventListener('dblclick',e=>{const c=e.target.closest('.b');if(c)playFrom(+c.dataset.i)});
 $('lens').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setLen(+b.dataset.l);refreshLoop()}});
-$('play').onclick=()=>{if(pendingAudio){const a=pendingAudio;pendingAudio=null;useAudio(a,'Audio saved on this device').then(()=>{playing?null:play()});return}playing?stop():play()};
+$('play').onclick=()=>{unlock();if(!S)return say('No bar map yet: load the map first.',1);if(pendingAudio){const a=pendingAudio;pendingAudio=null;useAudio(a,'Audio saved on this device').then(()=>{playing?null:play()});return}playing?stop():play()};
 $('prev').onclick=()=>{const i=Math.max(0,barAt(curT())-(curT()-S.bars[Math.max(0,barAt(curT()))].t<0.4?1:0));if(playing){stop();play(S.bars[i].t)}else{pos=S.bars[i].t;sel=i;showSel();drawNow(pos,true)}};
 $('next').onclick=()=>{const i=Math.min(S.bars.length-1,barAt(curT())+1);if(playing){stop();play(S.bars[i].t)}else{pos=S.bars[i].t;sel=i;showSel();drawNow(pos,true)}};
 $('loopBtn').onclick=()=>{if(loop){clearLoop();if(playing){const t=curT();stop();play(t)}}else{setLoop(sel);if(playing)playFrom(sel)}};
@@ -370,7 +372,7 @@ $('undo').onclick=()=>{undo();refreshLoop()};$('redo').onclick=()=>{redo();refre
 $('regroupGo').onclick=()=>{const L=$('regroup').value.trim().split(/[\s,+]+/).map(Number).filter(x=>x>0&&x<=16);if(!L.length)return say('Type the bar lengths, e.g. 8 8 6 6.',1);if(regroup(sel,L)){commit('Regrouped from bar '+(sel+1)+': '+L.join(' + ')+'.');refreshLoop()}};
 $('nL').onclick=()=>{nudge(-.05);refreshLoop()};$('nl').onclick=()=>{nudge(-.01);refreshLoop()};$('nr').onclick=()=>{nudge(.01);refreshLoop()};$('nR').onclick=()=>{nudge(.05);refreshLoop()};
 $('flag').onclick=flag;
-$('audioFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('audioName').textContent='Loading '+f.name+'…';const ab=await f.arrayBuffer();if(playing)stop();await useAudio(ab,f.name);pendingAudio=null;if(buf){try{await idbPut(songId,ab)}catch{}}e.target.value=''};
+$('audioFile').onchange=async e=>{unlock();const f=e.target.files[0];if(!f)return;$('audioName').textContent='Loading '+f.name+'…';const ab=await f.arrayBuffer();if(playing)stop();await useAudio(ab,f.name);pendingAudio=null;if(buf){try{await idbPut(songId,ab)}catch{}}e.target.value=''};
 $('songSel').onchange=e=>openSong(e.target.value);
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(toMetreTap()));say('Map copied. Paste it into a note or message to the Mac.')}catch{say('Copy was refused here.',1)}};
 $('dl').onclick=async()=>{const name=(S.title||'song').replace(/[^\w -]+/g,'')+' metre_map.json';const blob=new Blob([JSON.stringify(toMetreTap())],{type:'application/json'});
