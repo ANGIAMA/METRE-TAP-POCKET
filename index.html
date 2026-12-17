@@ -37,7 +37,7 @@ header select{min-height:44px;border-radius:10px;border:1px solid var(--line);ba
 #save{font-size:13px;color:var(--soft)}
 </style>
 <header class="band">
-  <h1>METRE TAP Pocket <small style="font-size:.5em;font-weight:500;opacity:.75">v13 · 17 Dec</small></h1>
+  <h1>METRE TAP Pocket <small style="font-size:.5em;font-weight:500;opacity:.75">v14 · 17 Dec</small></h1>
   <div class="song"><select id="songSel" aria-label="Song"><option>Loading…</option></select><span id="save">Works offline</span><button id="delSong" type="button" class="mini">Remove song</button></div>
   <div class="secwrap"><div id="secRow" class="secrow"></div><label class="secloop"><input type="checkbox" id="secLoop"> Loop the section</label></div>
 </header>
@@ -115,7 +115,7 @@ main{padding-bottom:calc(var(--dockh,96px) + 24px + env(safe-area-inset-bottom,0
   </div>
   <div class="row" style="font-size:.85em;opacity:.75;margin-top:-4px">Slide right if the click sounds early (e.g. Bluetooth headphones), left if it sounds late. Only the click moves; your map stays the same.</div>
   <div class="row" id="audioRow">
-    <span class="filebtn"><input type="file" id="audioFile" accept="audio/*,.mp3,.m4a,.wav">Load the song's audio</span>
+    <span class="filebtn"><input type="file" id="audioFile" accept="audio/*,video/*,.mp3,.m4a,.wav,.aac,.aif,.aiff,.mp4,.m4v,.mov">Load the song (audio or video)</span>
     <span id="audioName">No audio on this device yet.</span>
   </div>
   <p id="hint">On iPhone: if you hear nothing, switch off silent mode.</p>
@@ -346,7 +346,7 @@ function refreshLoop(){if(loop)setLoop(Math.min(loop.i,S.bars.length-1),loop.fix
 const idb=()=>new Promise((res,rej)=>{try{const r=indexedDB.open('mtp-audio',1);r.onupgradeneeded=()=>r.result.createObjectStore('a');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
 async function idbPut(k,v){const d=await idb();return new Promise(r=>{const tx=d.transaction('a','readwrite');tx.objectStore('a').put(v,k);tx.oncomplete=()=>r(true);tx.onerror=()=>r(false)})}
 async function idbGet(k){const d=await idb();return new Promise(r=>{const q=d.transaction('a').objectStore('a').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}
-async function useAudio(ab,name){ensureCtx();try{buf=await ctx.decodeAudioData(ab.slice(0));if(S&&buf.duration<S.end-2){setTimeout(()=>say('This audio is '+fmt(buf.duration)+' long but the map runs to '+fmt(S.end)+': is the right song chosen at the top?',1),50)}$('audioName').textContent=name+' · '+fmt(buf.duration)+' · ready';say('Audio loaded. Tap Play to start it with the click.');$('play').scrollIntoView({block:'center'})}catch{buf=null;$('audioName').textContent='That file could not be played. Try an MP3.'}}
+async function useAudio(ab,name){ensureCtx();try{buf=await ctx.decodeAudioData(ab.slice(0));if(S&&buf.duration<S.end-2){setTimeout(()=>say('This audio is '+fmt(buf.duration)+' long but the map runs to '+fmt(S.end)+': is the right song chosen at the top?',1),50)}$('audioName').textContent=name+' · '+fmt(buf.duration)+' · ready';say('Audio loaded. Tap Play to start it with the click.');$('play').scrollIntoView({block:'center'})}catch{buf=null;$('audioName').textContent='That file could not be played. Use an MP3, M4A, WAV or an MP4/MOV video with sound (or send it to Claude with AUDIO OUT).';say('Could not read the sound in '+name+'.',1)}}
 async function loadCachedAudio(){try{const v=await idbGet(songId);if(v){$('audioName').textContent='Audio saved on this device. Tap Play.';pendingAudio=v}else{$('audioName').textContent='No audio on this device yet.'}}catch{$('audioName').textContent='No audio on this device yet.'}}
 let pendingAudio=null;
 
@@ -415,7 +415,7 @@ $('undo').onclick=()=>{undo();refreshLoop()};$('redo').onclick=()=>{redo();refre
 $('regroupGo').onclick=()=>{const L=$('regroup').value.trim().split(/[\s,+]+/).map(Number).filter(x=>x>0&&x<=16);if(!L.length)return say('Type the bar lengths, e.g. 8 8 6 6.',1);if(regroup(sel,L)){commit('Regrouped from bar '+bn(sel)+': '+L.join(' + ')+'.');refreshLoop()}};
 $('nL').onclick=()=>{nudge(-.05);refreshLoop()};$('nl').onclick=()=>{nudge(-.01);refreshLoop()};$('nr').onclick=()=>{nudge(.01);refreshLoop()};$('nR').onclick=()=>{nudge(.05);refreshLoop()};
 $('flag').onclick=flag;
-$('audioFile').onchange=async e=>{unlock();const f=e.target.files[0];if(!f)return;$('audioName').textContent='Loading '+f.name+'…';const ab=await f.arrayBuffer();if(playing)stop();await useAudio(ab,f.name);pendingAudio=null;if(buf){try{await idbPut(songId,ab)}catch{}}e.target.value=''};
+$('audioFile').onchange=async e=>{unlock();const f=e.target.files[0];if(!f)return;$('audioName').textContent='Loading '+f.name+(f.size>8e7?' ('+Math.round(f.size/1e6)+' MB, this can take a while)':'')+'…';say('Reading the file…');let ab;try{ab=await f.arrayBuffer()}catch{$('audioName').textContent='Could not open that file. If it is in iCloud, download it first.';e.target.value='';return}if(playing)stop();await useAudio(ab,f.name);pendingAudio=null;if(buf){try{await idbPut(songId,ab)}catch{}}e.target.value=''};
 function secIdx(){if(!S||!S.sections)return [];const f=S.first||1,N=S.bars.length;return S.sections.map(x=>({name:x.name,i:x.bar!=null?x.bar-f:Math.max(0,barAt((x.t||0)+0.05))})).filter(x=>x.i>=0&&x.i<N).sort((a,b)=>a.i-b.i)}
 function renderSecs(){const L=secIdx();$('secRow').innerHTML=L.map((x,k)=>'<button type="button" data-k="'+k+'">'+esc(x.name)+'</button>').join('');$('secRow').parentNode.style.display=L.length?'':'none'}
 function markSec(i){const L=secIdx();let c=-1;L.forEach((x,k)=>{if(x.i<=i)c=k});[...$('secRow').children].forEach((b,k)=>b.classList.toggle('cur',k===c))}
