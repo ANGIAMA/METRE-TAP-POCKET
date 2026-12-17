@@ -30,7 +30,7 @@ select.btn{padding:0 10px}
 </head>
 <body>
 <header>
-  <h1>EIGHT TRACK <small>v1 · 17 Dec</small></h1>
+  <h1>EIGHT TRACK <small>v2 · 17 Dec</small></h1>
   <div class="top">
     <select id="songSel" class="btn" aria-label="Song"></select>
     <button id="newSong" class="btn">New song</button>
@@ -95,6 +95,28 @@ select.btn{padding:0 10px}
 .ph{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 6px #fff;pointer-events:none;left:0}
 </style>
 <nav id="form" aria-label="Song sections"></nav>
+<div id="secTools" style="display:flex;gap:8px;flex-wrap:wrap;margin:-2px 0 10px"><button id="secEdit" class="btn">Edit sections</button></div>
+<style>
+#secEd{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px}
+#secEd h3{margin:0 0 6px;font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.chips button{min-height:40px;border-radius:20px;border:1px solid var(--line);padding:0 12px;font-weight:700;font-size:14px;color:#111}
+.srow{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.srow .sw{width:10px;height:40px;border-radius:4px}
+.srow input{min-height:40px;border-radius:8px;border:1px solid var(--line);background:#15181d;padding:0 10px;width:100%}
+.srow .bars{display:flex;align-items:center;gap:4px}.srow .bars b{min-width:2.2em;text-align:center}
+.srow .acts{display:flex;gap:4px}
+.srow.on{background:#2a2f37;border-radius:8px}
+@media(max-width:560px){.srow{grid-template-columns:10px minmax(0,1fr) auto}.srow .acts{grid-column:2/-1}}
+</style>
+<section id="secEd" hidden aria-label="Edit sections">
+  <h3>Add a section</h3>
+  <p class="note" style="margin:0">Tap to add it after the selected section. Repeats get numbered (Chorus 2). Rename any section to anything you like.</p>
+  <div class="chips" id="chips"></div>
+  <h3>Your sections</h3>
+  <div id="srows"></div>
+  <p class="note" style="margin:8px 0 0">Adding, removing or changing bars moves everything recorded after that point with it.</p>
+</section>
 <section id="tracks" aria-label="Tracks"></section>
 
 <style>
@@ -115,7 +137,7 @@ summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:p
     <label>Count-in<select id="count"><option value="1">1 bar of clicks</option><option value="0">None</option></select></label>
     <label>Click while playing<select id="click"><option value="1">On</option><option value="0">Off</option></select></label>
     <label>Record stops<select id="punch"><option value="0">When I press STOP</option><option value="1">At the end of the section</option></select></label>
-    <label class="wide">Song form (section and number of bars)<input id="formTxt" type="text" placeholder="Intro 4, Verse 8, Chorus 8, Verse 8, Chorus 8, Outro 4"></label>
+    <label class="wide">Song form (section and number of bars)<input id="formTxt" type="text" placeholder="Intro 4, Verse 8, Pre-chorus 4, Chorus 8"></label>
   </div>
   <p class="note">Change the form any time: your recordings stay where they are in time.</p>
 </details>
@@ -153,7 +175,7 @@ summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:p
 <details>
   <summary>How to use it</summary>
   <ol class="note" style="padding-left:20px">
-    <li>Set the tempo, beats in a bar and the song form (e.g. Intro 4, Verse 8, Chorus 8).</li>
+    <li>Set the tempo and beats in a bar. Press Edit sections to add Intro, Verse, Pre-chorus, Chorus, Post-chorus, Final chorus and so on, rename them and set their bars. Tap a section button to jump to it.</li>
     <li>Plug in headphones. Tap ARM on a track, tap a section, then press REC. You get a bar of clicks, then sing.</li>
     <li>Press STOP. Arm the next track and sing the next part while you hear the first.</li>
     <li>Recording over part of a track replaces just that part.</li>
@@ -182,7 +204,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const say=(t,err)=>{$('msg').textContent=t;$('msg').className=err?'err':''};
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const COLS=['#E2B356','#7FB3FF','#9BE28F','#FF9F7A','#D59BFF','#6FE0D6','#FFD36E','#FF7FA8'];
-const SECCOL={intro:'#9BB7E8',verse:'#E2B356',chorus:'#FF8F6E',bridge:'#B99BFF',outro:'#8FD0C4',solo:'#7FE08A',pre:'#F2C9A0',vamp:'#C8C8C8'};
+const SECCOL={intro:'#9BB7E8',verse:'#E2B356','pre':'#F2C9A0','post':'#FFB3C7','final':'#FF6A4D',chorus:'#FF8F6E',bridge:'#B99BFF',middle:'#B99BFF',outro:'#8FD0C4',tag:'#7FD3E8',solo:'#7FE08A',break:'#C0C7D2',vamp:'#C8C8C8',hook:'#FFD36E',interlude:'#A8D8A0'};
 const secCol=n=>{const k=Object.keys(SECCOL).find(k=>n.toLowerCase().startsWith(k));return k?SECCOL[k]:'#BFC6D2'};
 
 /* ---------- storage ---------- */
@@ -192,7 +214,7 @@ async function iget(k){const d=await idb();return new Promise(r=>{const q=d.tran
 async function idel(k){const d=await idb();return new Promise(r=>{const t=d.transaction('clips','readwrite');t.objectStore('clips').delete(k);t.oncomplete=()=>r(true);t.onerror=()=>r(false)})}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-function blank(name){return{name,bpm:90,beats:4,grid:2,count:1,click:1,punch:0,form:'Intro 4, Verse 8, Chorus 8, Verse 8, Chorus 8, Outro 4',tracks:Array.from({length:8},(_,i)=>({name:['Melody','Harmony 1','Harmony 2','Bass line','Backing 1','Backing 2','Idea','Spare'][i],vol:0.8,mute:false,solo:false,clips:[],notes:null}))}}
+function blank(name){return{name,bpm:90,beats:4,grid:2,count:1,click:1,punch:0,form:'Intro 4, Verse 8, Chorus 8',tracks:Array.from({length:8},(_,i)=>({name:['Melody','Harmony 1','Harmony 2','Bass line','Backing 1','Backing 2','Idea','Spare'][i],vol:0.8,mute:false,solo:false,clips:[],notes:null}))}}
 let LIST=ls.get('et.list')||[],SID=ls.get('et.cur'),P=null;
 if(!LIST.length){SID=uid();LIST=[{id:SID,name:'My song'}];ls.set('et.list',LIST);ls.set('et.p.'+SID,blank('My song'))}
 if(!LIST.some(x=>x.id===SID))SID=LIST[0].id;
@@ -206,7 +228,7 @@ let FORM=[],TOTALBARS=0,SEL=0,pos=0;
 const barDur=()=>P.beats*60/P.bpm, songLen=()=>TOTALBARS*barDur();
 function parseForm(){FORM=[];let b=0;(P.form||'').split(/[,;\n]+/).forEach(s=>{const m=s.trim().match(/^(.*?)\s*(\d+)\s*$/);if(m&&+m[2]>0){FORM.push({name:m[1].trim()||'Section',bars:+m[2],start:b});b+=+m[2]}});if(!FORM.length){FORM=[{name:'Song',bars:16,start:0}];b=16}TOTALBARS=b;if(SEL>=FORM.length)SEL=0}
 const secAt=t=>{const bar=Math.floor(t/barDur()+1e-6);let s=FORM[0];for(const f of FORM)if(bar>=f.start)s=f;return s};
-function drawForm(){$('form').innerHTML=FORM.map((f,i)=>`<button data-i="${i}" class="${i===SEL?'on':''}" style="background:${secCol(f.name)}">${esc(f.name)} · ${f.bars}</button>`).join('')}
+function drawForm(){setTimeout(drawSecEd,0);$('form').innerHTML=FORM.map((f,i)=>`<button data-i="${i}" class="${i===SEL?'on':''}" style="background:${secCol(f.name)}">${esc(f.name)} · ${f.bars}</button>`).join('')}
 $('form').onclick=e=>{const b=e.target.closest('button');if(!b)return;SEL=+b.dataset.i;drawForm();const was=playing;if(was)stopAll();pos=FORM[SEL].start*barDur();showPos();if(was)play()};
 
 /* ---------- audio ---------- */
@@ -305,6 +327,30 @@ $('newSong').onclick=()=>{const n=(window.prompt('Name of the new song?','New so
 $('renSong').onclick=()=>{const n=(window.prompt('New name?',P.name)||'').trim();if(!n)return;P.name=n;saveP()};
 $('delSong').onclick=async()=>{if(!confirm('Delete "'+P.name+'" and all its recordings from this device?'))return;if(playing)stopAll();for(const t of P.tracks)for(const c of t.clips){await idel(c.id);delete PCM[c.id]}localStorage.removeItem('et.p.'+SID);LIST=LIST.filter(x=>x.id!==SID);if(!LIST.length){const id=uid();LIST=[{id,name:'My song'}];ls.set('et.p.'+id,blank('My song'))}ls.set('et.list',LIST);openSong(LIST[0].id)};
 
+
+/* ---------- section editor ---------- */
+const PRESETS=[['Intro',4],['Verse',8],['Pre-chorus',4],['Chorus',8],['Post-chorus',4],['Bridge',8],['Middle 8',8],['Solo',8],['Breakdown',4],['Interlude',4],['Final chorus',8],['Tag',2],['Outro',4],['Custom',4]];
+$('chips').innerHTML=PRESETS.map(([n,b])=>`<button data-n="${n}" data-b="${b}" style="background:${secCol(n)}">+ ${n}</button>`).join('');
+$('secEdit').onclick=()=>{const ed=$('secEd');ed.hidden=!ed.hidden;$('secEdit').textContent=ed.hidden?'Edit sections':'Done editing';if(!ed.hidden)drawSecEd()};
+const serial=arr=>arr.map(f=>f.name.replace(/[,;\n]/g,' ').trim()+' '+f.bars).join(', ');
+function shiftClips(atBar,dBars,cutTo){const bd=barDur(),at=atBar*bd,d=dBars*bd;let lost=0;P.tracks.forEach(tr=>{const keep=[];for(const c of tr.clips){if(cutTo!=null&&c.start>=at-1e-6&&c.start<cutTo*bd-1e-6){lost++;idel(c.id);delete PCM[c.id];continue}if(c.start>=at-1e-6)c.start=Math.max(0,c.start+d);keep.push(c)}if(keep.length!==tr.clips.length||d)tr.notes=null;tr.clips=keep});return lost}
+function setForm(arr,keepSel){P.form=serial(arr);$('formTxt').value=P.form;saveP();parseForm();if(keepSel!=null)SEL=Math.max(0,Math.min(FORM.length-1,keepSel));drawForm();drawLanes();showPos();drawSecEd()}
+function uniqName(n){const base=n.replace(/\s+\d+$/,''),has=x=>FORM.some(f=>f.name.toLowerCase()===x.toLowerCase());if(!has(base)&&!FORM.some(f=>f.name.toLowerCase().startsWith(base.toLowerCase()+' ')))return base;let k=2;while(has(base+' '+k))k++;return base+' '+k}
+$('chips').onclick=e=>{const b=e.target.closest('button');if(!b||recording)return;if(playing)stopAll();let n=b.dataset.n;if(n==='Custom'){n=(window.prompt('Name of the section?','Section')||'').trim();if(!n)return}
+  const arr=FORM.map(f=>({name:f.name,bars:f.bars})),i=FORM.length?SEL+1:0,atBar=FORM.length?FORM[SEL].start+FORM[SEL].bars:0,bars=+b.dataset.b;
+  arr.splice(i,0,{name:uniqName(n),bars});shiftClips(atBar,bars);setForm(arr,i);say('Added '+arr[i].name+' ('+bars+' bars).')};
+function drawSecEd(){if($('secEd').hidden)return;$('srows').innerHTML=FORM.map((f,i)=>`<div class="srow${i===SEL?' on':''}" data-i="${i}"><span class="sw" style="background:${secCol(f.name)}"></span>
+  <input type="text" value="${esc(f.name)}" data-k="name" aria-label="Section ${i+1} name">
+  <div class="bars"><button class="sm" data-a="minus" aria-label="One bar fewer">−</button><b>${f.bars}</b><button class="sm" data-a="plus" aria-label="One bar more">+</button></div>
+  <div class="acts"><button class="sm" data-a="up" aria-label="Move up">↑</button><button class="sm" data-a="down" aria-label="Move down">↓</button><button class="sm" data-a="dup" aria-label="Duplicate">⧉</button><button class="sm" data-a="del" aria-label="Delete">✕</button></div></div>`).join('')}
+$('srows').addEventListener('click',e=>{const b=e.target.closest('button[data-a]'),row=e.target.closest('.srow');if(!row||recording)return;const i=+row.dataset.i;if(!b){if(SEL!==i){SEL=i;drawForm();drawSecEd()}return}
+  if(playing)stopAll();const a=b.dataset.a,arr=FORM.map(f=>({name:f.name,bars:f.bars})),f=FORM[i],end=f.start+f.bars;
+  if(a==='plus'){arr[i].bars++;shiftClips(end,1);setForm(arr,i)}
+  else if(a==='minus'){if(f.bars<=1)return;const lost=P.tracks.some(t=>t.clips.some(c=>c.start>=(end-1)*barDur()-1e-6&&c.start<end*barDur()-1e-6));if(lost&&!confirm('A recording starts in the last bar of '+f.name+'. Remove that bar and the recording that starts there?'))return;arr[i].bars--;shiftClips(end-1,-1,end);setForm(arr,i)}
+  else if(a==='dup'){arr.splice(i+1,0,{name:uniqName(f.name),bars:f.bars});shiftClips(end,f.bars);setForm(arr,i+1);say('Added '+arr[i+1].name+'. Recordings are not copied: record it fresh, or sing it as a variation.')}
+  else if(a==='del'){if(FORM.length<=1)return;const has=P.tracks.some(t=>t.clips.some(c=>c.start>=f.start*barDur()-1e-6&&c.start<end*barDur()-1e-6));if(!confirm('Delete '+f.name+(has?' and the recordings that start in it':'')+'?'))return;arr.splice(i,1);shiftClips(f.start,-f.bars,end);setForm(arr,Math.min(i,arr.length-1))}
+  else if(a==='up'||a==='down'){const j=a==='up'?i-1:i+1;if(j<0||j>=arr.length)return;const hasRec=P.tracks.some(t=>t.clips.length);if(hasRec&&!confirm('Moving a section changes the order of the form only: recordings stay where they are in time. Move it?'))return;[arr[i],arr[j]]=[arr[j],arr[i]];setForm(arr,j)}});
+$('srows').addEventListener('change',e=>{const t=e.target;if(t.dataset.k!=='name')return;const i=+t.closest('.srow').dataset.i,arr=FORM.map(f=>({name:f.name,bars:f.bars}));arr[i].name=(t.value||'Section').trim();setForm(arr,i)});
 /* ---------- notes: pitch -> notes ---------- */
 function yin(x,o,W,sr,tmin,tmax,d,cm){for(let t=1;t<=tmax;t++){let s=0;for(let j=0;j<W-tmax;j++){const v=x[o+j]-x[o+j+t];s+=v*v}d[t]=s}let run=0;cm[0]=1;for(let t=1;t<=tmax;t++){run+=d[t];cm[t]=d[t]*t/(run||1)}
   for(let t=tmin;t<tmax;t++){if(cm[t]<0.2){while(t+1<tmax&&cm[t+1]<cm[t])t++;const a=cm[t-1],b=cm[t],c=cm[t+1];const p=t+(a-c)/(2*(a-2*b+c)||1);return[sr/p,b]}}return[0,1]}
