@@ -37,7 +37,7 @@ header select{min-height:44px;border-radius:10px;border:1px solid var(--line);ba
 #save{font-size:13px;color:var(--soft)}
 </style>
 <header class="band">
-  <h1>METRE TAP Pocket <small style="font-size:.5em;font-weight:500;opacity:.75">v14 · 17 Dec</small></h1>
+  <h1>METRE TAP Pocket <small style="font-size:.5em;font-weight:500;opacity:.75">v15 · 17 Dec</small></h1>
   <div class="song"><select id="songSel" aria-label="Song"><option>Loading…</option></select><span id="save">Works offline</span><button id="delSong" type="button" class="mini">Remove song</button></div>
   <div class="secwrap"><div id="secRow" class="secrow"></div><label class="secloop"><input type="checkbox" id="secLoop"> Loop the section</label></div>
 </header>
@@ -117,6 +117,16 @@ main{padding-bottom:calc(var(--dockh,96px) + 24px + env(safe-area-inset-bottom,0
   <div class="row" id="audioRow">
     <span class="filebtn"><input type="file" id="audioFile" accept="audio/*,video/*,.mp3,.m4a,.wav,.aac,.aif,.aiff,.mp4,.m4v,.mov">Load the song (audio or video)</span>
     <span id="audioName">No audio on this device yet.</span>
+  </div>
+  <div id="tapper" hidden style="margin-top:10px;padding:12px;border:2px solid #E2B356;border-radius:12px">
+    <b>No bar map for this song yet. Make one by tapping:</b>
+    <div class="row" style="margin-top:8px">
+      <label for="tpName">Song name</label><input id="tpName" type="text" style="font-size:16px;min-height:40px;flex:1;min-width:140px" placeholder="e.g. Drop kick">
+      <label for="tpM">Bars of</label><select id="tpM"><option>2/4</option><option>3/4</option><option selected>4/4</option><option>5/4</option><option>6/4</option><option>7/4</option><option>8/4</option><option>10/4</option><option>12/4</option></select>
+    </div>
+    <div class="row" style="margin-top:8px"><button id="tpPlay" type="button">Play the song</button><button id="tpMake" type="button" disabled>Make the map</button><button id="tpClear" type="button">Start tapping again</button></div>
+    <button id="tpTap" type="button" style="width:100%;min-height:90px;margin-top:10px;font-size:22px;font-weight:800;background:#0B1E46;color:#fff;border-radius:14px">TAP ON EVERY 1</button>
+    <p id="tpInfo" style="margin:6px 0 0">Play the song, tap on the 1 of each bar for at least 4 bars, then press Make the map. You can fix any bar afterwards.</p>
   </div>
   <p id="hint">On iPhone: if you hear nothing, switch off silent mode.</p>
 </section>
@@ -356,7 +366,7 @@ function docData(){return {first:S.first||1,title:S.title,unit:S.unit||4,end:S.e
 let saveT=0;
 function queueSave(){ls.set('mtp.map.'+songId,docData());dirty=false;setStatus('Saved on this device · '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}))}
 async function saveNow(){return;if(!db||!dirty)return;if(saving){queueSave();return}saving=true;const d=docData();try{await db.doc('songs/'+songId).set(d);dirty=false;setStatus('Saved to your account · '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}))}catch(e){setStatus('Not saved to your account: kept on this device')}saving=false}
-function adopt(d,why){S={first:d.first||1,title:d.title||songId,unit:d.unit||4,end:d.end,bars:(d.bars||[]).map(b=>({...b})),base:(d.base||[]).map(b=>({...b})),sections:d.sections||[]};if(S.title==='Butterfly'&&S.sections.length&&S.sections[0].bar==null&&(S.first||1)===1&&S.bars.length>=100)S.sections=[['INTRO',1],['V1',16],['VAMP',25],['V2',32],['SOLO',40],['INT',84],['V3',86],['OUTRO',94]].map(([name,bar])=>({bar,name}));lastBar=-2;render();if(why)setStatus(why)}
+function adopt(d,why){S={first:d.first||1,title:d.title||songId,unit:d.unit||4,end:d.end,bars:(d.bars||[]).map(b=>({...b})),base:(d.base||[]).map(b=>({...b})),sections:d.sections||[]};if(S.title==='Butterfly'&&S.sections.length&&S.sections[0].bar==null&&(S.first||1)===1&&S.bars.length>=100)S.sections=[['INTRO',1],['V1',16],['VAMP',25],['V2',32],['SOLO',40],['INT',84],['V3',86],['OUTRO',94]].map(([name,bar])=>({bar,name}));lastBar=-2;render();if(why)setStatus(why);try{tpShow()}catch{}}
 async function listSongs(){
   try{const opts=[];for(let k=0;k<localStorage.length;k++){const key=localStorage.key(k);if(key.startsWith('mtp.map.')){const d=ls.get(key);opts.push([key.slice(8),(d&&d.title)||key.slice(8)])}}
   if(!opts.length)$('songSel').innerHTML='<option>No songs yet</option>';else{$('songSel').innerHTML=opts.map(([id,t])=>'<option value="'+esc(id)+'"'+(id===songId?' selected':'')+'>'+esc(t)+'</option>').join('')}}catch{}
@@ -383,7 +393,7 @@ function fromMetreTap(j,name){const bars=(j.bars||[]).map((b,i)=>Array.isArray(b
 $('bars').addEventListener('click',e=>{const c=e.target.closest('.b');if(!c)return;sel=+c.dataset.i;showSel();if(!playing){pos=S.bars[sel].t;drawNow(pos,true)}});
 $('bars').addEventListener('dblclick',e=>{const c=e.target.closest('.b');if(c)playFrom(+c.dataset.i)});
 $('lens').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setLen(+b.dataset.l);refreshLoop()}});
-$('play').onclick=()=>{unlock();if(!S)return say('No bar map yet: load the map first.',1);if(pendingAudio){const a=pendingAudio;pendingAudio=null;useAudio(a,'Audio saved on this device').then(()=>{playing?null:play()});return}playing?stop():play()};
+$('play').onclick=()=>{unlock();if(!S){if(buf||pendingAudio){if(pendingAudio){const a=pendingAudio;pendingAudio=null;lastAB=a;useAudio(a,'Audio saved on this device').then(tpShow)}else tpShow();$('tapper').scrollIntoView({block:'center'});return say('This song has no bar map yet: use the yellow box below to tap one in.',1)}return say('No bar map yet: load the song (audio or video), then tap the 1s, or load a map file.',1)}if(pendingAudio){const a=pendingAudio;pendingAudio=null;useAudio(a,'Audio saved on this device').then(()=>{playing?null:play()});return}playing?stop():play()};
 $('prev').onclick=()=>{const i=Math.max(0,barAt(curT())-(curT()-S.bars[Math.max(0,barAt(curT()))].t<0.4?1:0));if(playing){stop();play(S.bars[i].t)}else{pos=S.bars[i].t;sel=i;showSel();drawNow(pos,true)}};
 $('next').onclick=()=>{const i=Math.min(S.bars.length-1,barAt(curT())+1);if(playing){stop();play(S.bars[i].t)}else{pos=S.bars[i].t;sel=i;showSel();drawNow(pos,true)}};
 $('loopBtn').onclick=()=>{if(loop){clearLoop();if(playing){const t=curT();stop();play(t)}}else{setLoop(sel);if(playing)playFrom(sel)}};
@@ -415,7 +425,7 @@ $('undo').onclick=()=>{undo();refreshLoop()};$('redo').onclick=()=>{redo();refre
 $('regroupGo').onclick=()=>{const L=$('regroup').value.trim().split(/[\s,+]+/).map(Number).filter(x=>x>0&&x<=16);if(!L.length)return say('Type the bar lengths, e.g. 8 8 6 6.',1);if(regroup(sel,L)){commit('Regrouped from bar '+bn(sel)+': '+L.join(' + ')+'.');refreshLoop()}};
 $('nL').onclick=()=>{nudge(-.05);refreshLoop()};$('nl').onclick=()=>{nudge(-.01);refreshLoop()};$('nr').onclick=()=>{nudge(.01);refreshLoop()};$('nR').onclick=()=>{nudge(.05);refreshLoop()};
 $('flag').onclick=flag;
-$('audioFile').onchange=async e=>{unlock();const f=e.target.files[0];if(!f)return;$('audioName').textContent='Loading '+f.name+(f.size>8e7?' ('+Math.round(f.size/1e6)+' MB, this can take a while)':'')+'…';say('Reading the file…');let ab;try{ab=await f.arrayBuffer()}catch{$('audioName').textContent='Could not open that file. If it is in iCloud, download it first.';e.target.value='';return}if(playing)stop();await useAudio(ab,f.name);pendingAudio=null;if(buf){try{await idbPut(songId,ab)}catch{}}e.target.value=''};
+$('audioFile').onchange=async e=>{unlock();const f=e.target.files[0];if(!f)return;$('audioName').textContent='Loading '+f.name+(f.size>8e7?' ('+Math.round(f.size/1e6)+' MB, this can take a while)':'')+'…';say('Reading the file…');let ab;try{ab=await f.arrayBuffer()}catch{$('audioName').textContent='Could not open that file. If it is in iCloud, download it first.';e.target.value='';return}if(playing)stop();lastAB=ab;await useAudio(ab,f.name);tpShow();pendingAudio=null;if(buf){try{await idbPut(songId,ab)}catch{}}e.target.value=''};
 function secIdx(){if(!S||!S.sections)return [];const f=S.first||1,N=S.bars.length;return S.sections.map(x=>({name:x.name,i:x.bar!=null?x.bar-f:Math.max(0,barAt((x.t||0)+0.05))})).filter(x=>x.i>=0&&x.i<N).sort((a,b)=>a.i-b.i)}
 function renderSecs(){const L=secIdx();$('secRow').innerHTML=L.map((x,k)=>'<button type="button" data-k="'+k+'">'+esc(x.name)+'</button>').join('');$('secRow').parentNode.style.display=L.length?'':'none'}
 function markSec(i){const L=secIdx();let c=-1;L.forEach((x,k)=>{if(x.i<=i)c=k});[...$('secRow').children].forEach((b,k)=>b.classList.toggle('cur',k===c))}
@@ -424,6 +434,21 @@ $('secRow').addEventListener('click',e=>{const b=e.target.closest('button');if(b
 $('secLoop').onchange=()=>{if(!$('secLoop').checked&&loop&&loop.fix)clearLoop()};
 $('delSong').onclick=async()=>{if(!S)return;if(!confirm('Remove "'+S.title+'" from this device? Its map and audio on this device will be deleted. Tap Save map for the Mac first if you want to keep your changes.'))return;try{localStorage.removeItem('mtp.map.'+songId);localStorage.removeItem('mtp.song')}catch{}try{const d=await idb();d.transaction('a','readwrite').objectStore('a').delete(songId)}catch{}location.reload()};
 (function(){const d=$('dock');if(!d||!window.ResizeObserver)return;const set=()=>document.documentElement.style.setProperty('--dockh',(d.offsetHeight||96)+'px');new ResizeObserver(set).observe(d);set()})();
+
+/* ---------- start a map by tapping (v14) ---------- */
+let lastAB=null,tpSrc=null,tpT0=0,tpFrom=0,taps=[];
+function tpShow(){$('tapper').hidden=!!S||!buf;if(!$('tapper').hidden&&!$('tpName').value)$('tpName').value=($('audioName').textContent.split(' · ')[0]||'').replace(/\.[a-z0-9]+$/i,'')}
+function tpNow(){return tpSrc?(ctx.currentTime-tpT0)+tpFrom:tpFrom}
+function tpStop(){if(tpSrc){tpFrom=tpNow();try{tpSrc.stop()}catch{}tpSrc=null}$('tpPlay').textContent='Play the song'}
+$('tpPlay').onclick=()=>{unlock();if(!buf)return;ensureCtx();ctx.resume();if(tpSrc){tpStop();return}if(tpFrom>=buf.duration-0.5)tpFrom=0;tpSrc=ctx.createBufferSource();tpSrc.buffer=buf;tpSrc.connect(songG);tpT0=ctx.currentTime+0.05;tpSrc.start(tpT0,tpFrom);const s=tpSrc;s.onended=()=>{if(s===tpSrc){tpSrc=null;tpFrom=0;$('tpPlay').textContent='Play the song'}};$('tpPlay').textContent='Pause'};
+$('tpTap').onclick=()=>{if(!tpSrc){$('tpInfo').textContent='Press Play the song first, then tap on each 1.';return}taps.push(tpNow());const n=taps.length;$('tpMake').disabled=n<4;$('tpInfo').textContent=n+' tap'+(n>1?'s':'')+(n<4?' · keep going':' · press Make the map when ready')};
+$('tpClear').onclick=()=>{taps=[];$('tpMake').disabled=true;$('tpInfo').textContent='Taps cleared. Play and tap on every 1 again.'};
+$('tpMake').onclick=async()=>{if(taps.length<4||!buf)return;tpStop();const d=taps.slice(1).map((x,i)=>x-taps[i]).filter(x=>x>0.4).sort((a,b)=>a-b);if(!d.length){$('tpInfo').textContent='Those taps were too close together. Tap only on the 1s.';return}
+const L=d[Math.floor(d.length/2)],m=$('tpM').value,bars=[];let x=taps[0];while(x-L>=0)x-=L;
+for(;x+L<=buf.duration+0.01;x+=L)bars.push({t:+x.toFixed(3),m});if(bars.length<2){$('tpInfo').textContent='Not enough bars: check the metre and taps.';return}
+const name=($('tpName').value||'My song').trim(),id=(name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'song')+(ls.get('mtp.map.'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-'))?'-'+Date.now().toString(36).slice(-4):'');
+songId=id;ls.set('mtp.song',id);adopt({title:name,first:1,unit:4,end:+(x).toFixed(3),bars,base:bars.map(b=>({...b})),sections:[]},'');dirty=true;queueSave();if(lastAB){try{await idbPut(id,lastAB)}catch{}}
+await listSongs();$('songSel').value=id;taps=[];$('tpMake').disabled=true;tpShow();say('Map made: '+bars.length+' bars of '+m+' at about '+Math.round(60*parseInt(m)/L)+' bpm. Press Play to hear it with the click, then fix any bar.');$('play').scrollIntoView({block:'center'})};
 $('songSel').onchange=e=>openSong(e.target.value);
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(toMetreTap()));say('Map copied. Paste it into a note or message to the Mac.')}catch{say('Copy was refused here.',1)}};
 $('dl').onclick=async()=>{const name=(S.title||'song').replace(/[^\w -]+/g,'')+' metre_map.json';const blob=new Blob([JSON.stringify(toMetreTap())],{type:'application/json'});
