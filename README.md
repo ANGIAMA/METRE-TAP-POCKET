@@ -14,3 +14,6 @@ Bass sight-reading trainer (scale to chords, fresh music or your own MusicXML ch
 
 ## SOPHIA'S 8 TRACK (eight-track/)
 Tape-machine eight-track for singing parts in song form, with each track dictated into notation (MusicXML for Dorico). Install: open https://angiama.github.io/METRE-TAP-POCKET/eight-track/ in Safari (iPhone/iPad) or Chrome/Safari (Mac), then Add to Home Screen / Add to Dock.
+
+### Sing and Compare (EIGHT TRACK v7)
+COMPARE section: load a MusicXML/.mxl part, sing it on a track, and check every note for pitch and timing, bar by bar, with a picture of right, off-the-beat, wrong, missed and extra notes.

@@ -30,7 +30,7 @@ select.btn{padding:0 10px}
 </head>
 <body>
 <header>
-  <h1>SOPHIA&#39;S 8 TRACK <small>v6 · 17 Dec</small></h1>
+  <h1>SOPHIA&#39;S 8 TRACK <small>v7 · 17 Dec</small></h1>
   <div class="top">
     <select id="songSel" class="btn" aria-label="Song"></select>
     <button id="newSong" class="btn">New song</button>
@@ -186,6 +186,39 @@ summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:p
   <p class="note">The score has every track you've written out, one stave each, with the sections marked. Clean it up in Dorico.</p>
 </details>
 
+<style>
+#cmpRoll{background:#fff;border-radius:12px;overflow-x:auto;margin-top:8px}
+#cmpRoll canvas{display:block}
+#cmpScore{font:800 34px/1.1 -apple-system,sans-serif;margin:6px 0}
+#cmpBars{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
+#cmpBars th,#cmpBars td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+#cmpBars tr.sel td{background:#3a3320}
+#cmpBars tbody tr{cursor:pointer}
+.key{display:inline-flex;align-items:center;gap:6px;margin-right:14px;font-size:14px;color:var(--mut)}
+.key i{display:inline-block;width:18px;height:10px;border-radius:3px}
+</style>
+<details id="cmp" open>
+  <summary>COMPARE: check your singing against a part</summary>
+  <p class="note">Load the part you're learning (MusicXML from Dorico), sing it on a track, then compare. Every note is checked for pitch and timing.</p>
+  <div class="row">
+    <label class="btn" style="cursor:pointer">Load a part (.musicxml, .xml or .mxl)<input type="file" id="cmpFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml" style="display:none"></label>
+    <select id="cmpPart" class="btn" aria-label="Part in the score" hidden></select>
+  </div>
+  <p class="note" id="cmpInfo">No part loaded yet.</p>
+  <div class="row">
+    <label class="lab">Your singing is on <select id="cmpTrack" class="btn" aria-label="Track you sang"></select></label>
+    <label class="lab">Part bar 1 is at song bar <input id="cmpAt" class="btn" type="number" min="1" value="1" style="width:90px"></label>
+    <label class="lab">Octave <select id="cmpOct" class="btn"><option value="any" selected>Any octave counts</option><option value="exact">Must match the octave</option></select></label>
+    <label class="lab">Timing <select id="cmpTol" class="btn"><option value="1">Strict: within a semiquaver</option><option value="2" selected>Normal: within a quaver</option><option value="4">Loose: within a crotchet</option></select></label>
+  </div>
+  <div class="row">
+    <button id="cmpGo" class="btn" style="background:#E2B356;color:#111;font-weight:800">Compare</button>
+    <button id="cmpHear" class="btn">Hear the part</button>
+    <button id="cmpHearBar" class="btn" disabled>Hear this bar of the part</button>
+  </div>
+  <div id="cmpOut"></div>
+</details>
+
 <details>
   <summary>How to use it</summary>
   <ol class="note" style="padding-left:20px">
@@ -196,6 +229,7 @@ summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:p
     <li>Tap a lane to move to that bar. LOOP repeats the selected section.</li>
     <li>Keys (Mac, or a Stream Deck): Space play/stop, R record, S stop, L loop, ← → one bar, Return back to the section start, W write it out.</li>
     <li>Press Write it out (under the section buttons), pick a track and press Write the notes, then send the score to Dorico.</li>
+    <li>Compare: load the part you are learning (MusicXML from Dorico), sing it on a track, set where the part's bar 1 falls, and press Compare. Green notes are right, amber off the beat, red the wrong note, a red outline a note you missed.</li>
   </ol>
   <p class="note">Everything stays on this device and works offline. It doesn't sync between your phone, iPad and Mac: export a WAV or the score to move a song.</p>
 </details>
@@ -437,6 +471,100 @@ function drawScore(){const host=$('score'),i=+$('nTrack').value||0,tr=P.tracks[i
     ties.forEach(([a,z])=>{if(a&&z)new VF.StaveTie({first_note:a,last_note:z,first_indices:[0],last_indices:[0]}).setContext(c).draw()})}}
 $('score').addEventListener('pointerup',e=>{const svg=$('score').querySelector('svg');if(!svg)return;const r=svg.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;const k=BOX.findIndex(b=>x>=b.x0&&x<b.x1&&y>=b.y0&&y<b.y1);if(k<0)return;SELBAR=SELBAR===k?-1:k;drawScore();if(SELBAR>=0)say('Bar '+(k+1)+' selected: Quantise bar '+(k+1)+', or Hear the notes for just this bar.')});
 
+/* ---------- compare: your singing against a part ---------- */
+const CSTEP={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+async function readPartFile(f){const u=new Uint8Array(await f.arrayBuffer());if(u[0]===0x50&&u[1]===0x4b)return await unzipMxl(u);return new TextDecoder().decode(u)}
+async function unzipMxl(u){const dv=new DataView(u.buffer,u.byteOffset,u.byteLength);let e=-1;for(let i=u.length-22;i>=Math.max(0,u.length-65557);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break}}if(e<0)throw new Error('zip');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const files={},td=new TextDecoder();
+  for(let k=0;k<n;k++){const meth=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);files[td.decode(u.subarray(p+46,p+46+nl))]={meth,csz,lo};p+=46+nl+xl+cl}
+  const get=async name=>{const f=files[name];if(!f)return null;const ln=dv.getUint16(f.lo+26,true),lx=dv.getUint16(f.lo+28,true),st=f.lo+30+ln+lx,data=u.subarray(st,st+f.csz);if(f.meth===0)return td.decode(data);if(f.meth!==8||typeof DecompressionStream==='undefined')throw new Error('zip');return await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()};
+  let root=null;const c=await get('META-INF/container.xml');if(c){const m=c.match(/full-path="([^"]+)"/);if(m)root=m[1]}
+  if(!root||!files[root])root=Object.keys(files).find(k=>!k.startsWith('META-INF')&&/\.(xml|musicxml)$/i.test(k));if(!root)throw new Error('zip');return await get(root)}
+function parseMusicXML(txt){const d=new DOMParser().parseFromString(txt,'application/xml');if(d.querySelector('parsererror')||!d.querySelector('part'))throw new Error('xml');
+  const names={};d.querySelectorAll('score-part').forEach(sp=>{const pn=sp.querySelector('part-name');names[sp.getAttribute('id')]=((pn&&pn.textContent)||sp.getAttribute('id')||'').trim()});
+  const parts=[];
+  d.querySelectorAll('part').forEach(pt=>{let div=1,trans=0,mStart=0,voice=null;const notes=[],bars=[];
+    [...pt.children].filter(x=>x.tagName==='measure').forEach((ms,mi)=>{let pos=0,maxp=0,lastStart=0;const num=ms.getAttribute('number')||String(mi+1);bars.push({num,a:Math.round(mStart/div*G)});
+      for(const el of ms.children){const tg=el.tagName;
+        if(tg==='attributes'){const dv=el.querySelector('divisions');if(dv)div=+dv.textContent||div;const tr=el.querySelector('transpose');if(tr){const ch=tr.querySelector('chromatic'),oc=tr.querySelector('octave-change');trans=(ch?+ch.textContent:0)+12*(oc?+oc.textContent:0)}bars[bars.length-1].a=Math.round(mStart/div*G)}
+        else if(tg==='backup'){const du=el.querySelector('duration');pos-=du?+du.textContent:0}
+        else if(tg==='forward'){const du=el.querySelector('duration');pos+=du?+du.textContent:0;maxp=Math.max(maxp,pos)}
+        else if(tg==='note'){if(el.querySelector('grace'))continue;const du=el.querySelector('duration'),dur=du?+du.textContent:0,chord=!!el.querySelector('chord'),vo=el.querySelector('voice'),v=vo?vo.textContent.trim():'1',rest=!!el.querySelector('rest');
+          let st;if(chord)st=lastStart;else{st=pos;lastStart=pos;pos+=dur;maxp=Math.max(maxp,pos)}
+          if(rest)continue;if(voice===null)voice=v;if(v!==voice)continue;
+          const sp=el.querySelector('pitch');if(!sp)continue;const step=sp.querySelector('step'),alt=sp.querySelector('alter'),oc=sp.querySelector('octave');if(!step||!oc)continue;
+          const m=12*(+oc.textContent+1)+(CSTEP[step.textContent.trim()]??0)+Math.round(alt?+alt.textContent:0)+trans;
+          const a=Math.round((mStart+st)/div*G),len=Math.max(1,Math.round(dur/div*G)),prev=notes[notes.length-1];
+          if(chord&&prev&&prev.a===a){if(m>prev.m)prev.m=m;continue}
+          if(el.querySelector('tie[type="stop"]')&&prev&&prev.m===m&&prev.a+prev.len>=a-1){prev.len=a+len-prev.a;continue}
+          notes.push({a,len,m,bar:num})}}
+      mStart+=Math.max(maxp,pos)});
+    bars.push({num:'',a:Math.round(mStart/div*G)});
+    if(notes.length)parts.push({name:names[pt.getAttribute('id')]||('Part '+(parts.length+1)),notes,bars})});
+  if(!parts.length)throw new Error('empty');return parts}
+const CNAME=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+const nmOf=m=>CNAME[((m%12)+12)%12]+(Math.floor(m/12)-1);
+function cmpPart(){const c=P.cmp;return c&&c.parts&&c.parts[c.pi||0]}
+function fillCmp(){const c=P.cmp||{};const v=$('cmpTrack').value;$('cmpTrack').innerHTML=P.tracks.map((t,i)=>`<option value="${i}">${i+1} · ${esc(t.name)}${t.clips.length?'':' (empty)'}</option>`).join('');
+  $('cmpTrack').value=c.track!=null?String(c.track):(v!==''?v:String(Math.max(0,P.tracks.findIndex(t=>t.clips.length))));
+  $('cmpAt').value=c.at||1;$('cmpOct').value=c.oct||'any';$('cmpTol').value=String(c.tol||2);
+  const pt=cmpPart();if(!pt){$('cmpInfo').textContent='No part loaded yet.';$('cmpPart').hidden=true;return}
+  $('cmpPart').hidden=c.parts.length<2;$('cmpPart').innerHTML=c.parts.map((x,i)=>`<option value="${i}">${esc(x.name)}</option>`).join('');$('cmpPart').value=String(c.pi||0);
+  const ms=pt.notes.map(n=>n.m).sort((a,b)=>a-b);$('cmpInfo').textContent=`${c.name} · ${pt.name}: ${pt.notes.length} notes over ${pt.bars.length-1} bars, ${nmOf(ms[0])} to ${nmOf(ms[ms.length-1])}.`}
+function keepCmp(){if(!P.cmp)P.cmp={};P.cmp.track=+$('cmpTrack').value;P.cmp.at=Math.max(1,Math.round(+$('cmpAt').value||1));P.cmp.oct=$('cmpOct').value;P.cmp.tol=+$('cmpTol').value;saveP()}
+['cmpTrack','cmpAt','cmpOct','cmpTol'].forEach(id=>$(id).addEventListener('change',keepCmp));
+$('cmpPart').onchange=()=>{P.cmp.pi=+$('cmpPart').value;P.cmp.res=null;saveP();fillCmp();$('cmpOut').innerHTML=''};
+$('cmpFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;say('Reading '+f.name+'…');
+  try{const parts=parseMusicXML(await readPartFile(f));P.cmp=Object.assign(P.cmp||{},{name:f.name.replace(/\.(musicxml|xml|mxl)$/i,''),parts,pi:0,res:null});saveP();fillCmp();$('cmpOut').innerHTML='';say('Part loaded: sing it on a track, then press Compare.')}
+  catch(x){say(x&&x.message==='zip'?'Could not open that .mxl here: export it from Dorico as uncompressed MusicXML (.musicxml) and try again.':'That file is not a MusicXML score with notes in it.',1)}};
+let CSEL=-1;
+function playNotes(list,first){ensure();const u=60/P.bpm/G,st=ctx.currentTime+0.1;list.forEach(n=>{const at=st+(n.a-first)*u,len=n.len*u,o=ctx.createOscillator(),q=ctx.createGain();o.type='triangle';o.frequency.value=440*2**((n.m-69)/12);q.gain.setValueAtTime(0.0001,at);q.gain.exponentialRampToValueAtTime(0.3,at+0.02);q.gain.exponentialRampToValueAtTime(0.0001,at+Math.max(0.1,len));o.connect(q).connect(master);o.start(at);o.stop(at+len+0.05)})}
+$('cmpHear').onclick=()=>{const pt=cmpPart();if(!pt){say('Load a part first.',1);return}playNotes(pt.notes,pt.notes[0].a);say('Playing the part at '+P.bpm+' bpm.')};
+$('cmpHearBar').onclick=()=>{const pt=cmpPart();if(!pt||CSEL<0)return;const b0=pt.bars[CSEL].a,b1=pt.bars[CSEL+1].a;playNotes(pt.notes.filter(n=>n.a>=b0&&n.a<b1),b0);say('Playing bar '+pt.bars[CSEL].num+' of the part.')};
+function pitchOK(s,r,oct){return oct==='exact'?s===r:((s-r)%12+12)%12===0}
+function matchAll(ref,sung,tol,oct){const used=new Set(),out=[];
+  ref.forEach(r=>{let best=-1,bs=1e9;sung.forEach((s,k)=>{if(used.has(k))return;const d=Math.abs(s.a-r.a);if(d>tol)return;const sc=d+(pitchOK(s.m,r.m,oct)?0:tol+1);if(sc<bs){bs=sc;best=k}});
+    if(best<0){out.push({r,kind:'missed'});return}used.add(best);const s=sung[best],d=s.a-r.a,pk=pitchOK(s.m,r.m,oct);
+    out.push({r,s,d,kind:!pk?'pitch':Math.abs(d)<Math.max(1,tol)||(tol===1&&d===0)?'right':'timing'})});
+  const extra=sung.filter((s,k)=>!used.has(k));return{out,extra}}
+function semis(s,r,oct){let x=s-r;if(oct!=='exact'){x=((x%12)+12)%12;if(x>6)x-=12}return x}
+$('cmpGo').onclick=async()=>{const pt=cmpPart();if(!pt){say('Load a part first.',1);return}keepCmp();const ti=+$('cmpTrack').value,tr=P.tracks[ti];
+  if(!tr||!tr.clips.length){say('Track '+(ti+1)+' has no singing on it yet.',1);return}
+  if(!tr.notes||!tr.notes.length){$('nTrack').value=String(ti);await $('nWrite').onclick();if(!tr.notes||!tr.notes.length)return}norm(tr);
+  const off=(P.cmp.at-1)*P.beats*G,tol=P.cmp.tol,oct=P.cmp.oct,ref=pt.notes.map(n=>({...n,a:n.a+off})),lo=ref[0].a-P.beats*G,hi=ref[ref.length-1].a+ref[ref.length-1].len+P.beats*G;
+  const sung0=tr.notes.filter(s=>s.a>=lo&&s.a<hi);if(!sung0.length){say('Nothing sung where the part sits. Check "Part bar 1 is at song bar".',1);return}
+  let bestS=0,bestN=-1;for(let sh=-2*G;sh<=2*G;sh++){const r=matchAll(ref,sung0.map(s=>({...s,a:s.a-sh})),tol,oct).out.filter(x=>x.kind==='right').length;if(r>bestN||(r===bestN&&Math.abs(sh)<Math.abs(bestS))){bestN=r;bestS=sh}}
+  const base=matchAll(ref,sung0,tol,oct).out.filter(x=>x.kind==='right').length,shift=bestN>=base+Math.max(2,ref.length*0.1)?bestS:0;
+  const sung=sung0.map(s=>({...s,a:s.a-shift})),{out,extra}=matchAll(ref,sung,tol,oct);
+  P.cmp.res={shift,off,out:out.map(x=>({a:x.r.a,len:x.r.len,m:x.r.m,bar:x.r.bar,kind:x.kind,d:x.d??null,sm:x.s?x.s.m:null,sa:x.s?x.s.a:null,sl:x.s?x.s.len:null})),extra:extra.map(s=>({a:s.a,len:s.len,m:s.m})),at:Date.now()};saveP();CSEL=-1;drawCmp();
+  const k=P.cmp.res.out,rt=k.filter(x=>x.kind==='right').length;say('Compared '+k.length+' notes: '+Math.round(100*rt/k.length)+'% right.')};
+function drawCmp(){const pt=cmpPart(),R=P.cmp&&P.cmp.res,host=$('cmpOut');$('cmpHearBar').disabled=CSEL<0;$('cmpHearBar').textContent=CSEL<0?'Hear this bar of the part':'Hear bar '+pt.bars[CSEL].num+' of the part';
+  if(!pt||!R){host.innerHTML='';return}const k=R.out,n=k.length,cnt=t=>k.filter(x=>x.kind===t).length,rt=cnt('right'),pi=n-cnt('pitch')-cnt('missed'),tm=k.filter(x=>x.kind==='right'||x.kind==='pitch').length;
+  const lead=R.shift?`<p class="note">Your singing sat ${Math.abs(R.shift)} semiquaver${Math.abs(R.shift)>1?'s':''} ${R.shift>0?'late':'early'} all the way through, so it was lined up before checking. Move it with ◀ Notes earlier / Notes later ▶ to fix it on the track.</p>`:'';
+  const rows=[];for(let b=0;b<pt.bars.length-1;b++){const a0=pt.bars[b].a+R.off,a1=pt.bars[b+1].a+R.off,inb=k.filter(x=>x.a>=a0&&x.a<a1);if(!inb.length)continue;const ex=R.extra.filter(s=>s.a>=a0&&s.a<a1).length;
+    const bad=inb.filter(x=>x.kind!=='right'),notes=bad.slice(0,3).map(x=>x.kind==='missed'?`missed ${nmOf(x.m)}`:x.kind==='pitch'?`${nmOf(x.m)}: ${Math.abs(semis(x.sm,x.m,P.cmp.oct))} semitone${Math.abs(semis(x.sm,x.m,P.cmp.oct))>1?'s':''} ${semis(x.sm,x.m,P.cmp.oct)>0?'sharp':'flat'}`:`${nmOf(x.m)}: ${Math.abs(x.d)} semiquaver${Math.abs(x.d)>1?'s':''} ${x.d>0?'late':'early'}`).join('; ')+(bad.length>3?'; …':'');
+    rows.push(`<tr data-b="${b}" class="${b===CSEL?'sel':''}"><td>${esc(pt.bars[b].num)}</td><td>${inb.filter(x=>x.kind==='right').length} / ${inb.length}</td><td>${esc(notes||(ex?'':'All right'))}${ex?(notes?'; ':'')+ex+' extra':''}</td></tr>`)}
+  host.innerHTML=`<p id="cmpScore">${Math.round(100*rt/n)}% right</p><p class="note">${rt} of ${n} notes right · pitch right on ${Math.round(100*pi/n)}% · in time on ${Math.round(100*tm/n)}% · ${cnt('missed')} missed · ${R.extra.length} extra</p>${lead}
+  <div><span class="key"><i style="background:#c8c8c8"></i>Part</span><span class="key"><i style="background:#2e9e5b"></i>Right</span><span class="key"><i style="background:#e0a21a"></i>Off the beat</span><span class="key"><i style="background:#d64545"></i>Wrong note</span><span class="key"><i style="background:#3f7fd6"></i>Extra</span><span class="key"><i style="background:#fff;border:2px solid #d64545"></i>Missed</span></div>
+  <div id="cmpRoll"><canvas id="cmpCv"></canvas></div><p class="note">Tap a bar in the picture or the table to pick it, then Hear this bar of the part.</p>
+  <table id="cmpBars"><thead><tr><th>Bar</th><th>Right</th><th>What to fix</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  host.querySelectorAll('#cmpBars tbody tr').forEach(tr=>tr.onclick=()=>{CSEL=+tr.dataset.b===CSEL?-1:+tr.dataset.b;drawCmp();const cv=$('cmpCv');if(CSEL>=0&&cv){const x=CX(pt.bars[CSEL].a+R.off);$('cmpRoll').scrollLeft=Math.max(0,x-60)}});
+  drawRoll()}
+let CX=a=>a;
+function drawRoll(){const pt=cmpPart(),R=P.cmp.res,cv=$('cmpCv');if(!cv)return;const oct=P.cmp.oct,k=R.out;
+  const near=(m,r)=>{if(oct==='exact')return m;let x=m;while(x-r>6)x-=12;while(r-x>6)x+=12;return x};
+  const sungD=k.filter(x=>x.sm!=null).map(x=>({a:x.sa,len:x.sl,m:near(x.sm,x.m),kind:x.kind}));const ref=k;const medR=ref.map(x=>x.m).sort((a,b)=>a-b)[ref.length>>1];
+  const ext=R.extra.map(s=>({...s,m:near(s.m,medR),kind:'extra'})),all=ref.map(x=>x.m).concat(sungD.map(x=>x.m),ext.map(x=>x.m));
+  const mlo=Math.min(...all)-2,mhi=Math.max(...all)+2,rowH=9,px=12,a0=pt.bars[0].a+R.off,a1=pt.bars[pt.bars.length-1].a+R.off,W=40+(a1-a0)*px+20,H=24+(mhi-mlo+1)*rowH+8;
+  const dpr=window.devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';const g=cv.getContext('2d');g.scale(dpr,dpr);g.fillStyle='#fff';g.fillRect(0,0,W,H);
+  CX=a=>40+(a-a0)*px;const Y=m=>24+(mhi-m)*rowH;
+  for(let m=mlo;m<=mhi;m++){if(((m%12)+12)%12===0){g.fillStyle='#f1f1f1';g.fillRect(40,Y(m),W-40,rowH);g.fillStyle='#777';g.font='11px -apple-system,sans-serif';g.fillText(nmOf(m),4,Y(m)+rowH-1)}}
+  pt.bars.forEach((b,i)=>{const x=CX(b.a+R.off);if(i===CSEL&&pt.bars[i+1]){g.fillStyle='#FFE9A8';g.fillRect(x,18,CX(pt.bars[i+1].a+R.off)-x,H-18)}g.strokeStyle='#bbb';g.beginPath();g.moveTo(x+0.5,18);g.lineTo(x+0.5,H);g.stroke();if(b.num){g.fillStyle='#333';g.font='12px -apple-system,sans-serif';g.fillText(b.num,x+3,13)}});
+  const COL={right:'#2e9e5b',timing:'#e0a21a',pitch:'#d64545',extra:'#3f7fd6'};
+  ref.forEach(x=>{g.fillStyle='#c8c8c8';g.fillRect(CX(x.a),Y(x.m)+1,Math.max(3,x.len*px-2),rowH-2);if(x.kind==='missed'){g.strokeStyle='#d64545';g.lineWidth=2;g.strokeRect(CX(x.a)-1,Y(x.m),Math.max(3,x.len*px-2)+2,rowH);g.lineWidth=1}});
+  sungD.concat(ext).forEach(s=>{g.fillStyle=COL[s.kind];g.globalAlpha=0.85;g.fillRect(CX(s.a),Y(s.m)+2,Math.max(3,s.len*px-2),rowH-4);g.globalAlpha=1});
+  cv.onclick=e=>{const r=cv.getBoundingClientRect(),a=(e.clientX-r.left-40)/px+a0;const i=pt.bars.findIndex((b,j)=>pt.bars[j+1]&&a>=b.a+R.off&&a<pt.bars[j+1].a+R.off);if(i<0)return;CSEL=CSEL===i?-1:i;drawCmp()}}
+{const _os=openSong;openSong=async(...a)=>{const r=await _os(...a);try{fillCmp();drawCmp()}catch(e){}return r}}
 /* ---------- export ---------- */
 function share(name,blob){const f=new File([blob],name,{type:blob.type});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(()=>{})}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000)}}
 const fname=x=>(P.name||'Sophias 8 Track').replace(/[^\w \-]/g,'').trim()+x;
