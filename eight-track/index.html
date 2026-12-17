@@ -30,7 +30,7 @@ select.btn{padding:0 10px}
 </head>
 <body>
 <header>
-  <h1>EIGHT TRACK <small>v2 · 17 Dec</small></h1>
+  <h1>EIGHT TRACK <small>v3 · 17 Dec</small></h1>
   <div class="top">
     <select id="songSel" class="btn" aria-label="Song"></select>
     <button id="newSong" class="btn">New song</button>
@@ -95,7 +95,7 @@ select.btn{padding:0 10px}
 .ph{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 6px #fff;pointer-events:none;left:0}
 </style>
 <nav id="form" aria-label="Song sections"></nav>
-<div id="secTools" style="display:flex;gap:8px;flex-wrap:wrap;margin:-2px 0 10px"><button id="secEdit" class="btn">Edit sections</button></div>
+<div id="secTools" style="display:flex;gap:8px;flex-wrap:wrap;margin:-2px 0 10px"><button id="secEdit" class="btn">Edit sections</button><button id="goWrite" class="btn">Write it out ↓</button></div>
 <style>
 #secEd{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px}
 #secEd h3{margin:0 0 6px;font-size:16px}
@@ -157,7 +157,7 @@ summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:p
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-bottom:12px}
 </style>
 <details id="notes" open>
-  <summary>Notes: dictate a track into notation</summary>
+  <summary>WRITE IT OUT: turn a track into notation</summary>
   <div class="row">
     <select id="nTrack" class="btn" aria-label="Track to write out"></select>
     <button id="nWrite" class="btn">Write the notes</button>
@@ -180,7 +180,7 @@ summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:p
     <li>Press STOP. Arm the next track and sing the next part while you hear the first.</li>
     <li>Recording over part of a track replaces just that part.</li>
     <li>Tap a lane to move to that bar. LOOP repeats the selected section.</li>
-    <li>Under Notes, pick a track and press Write the notes, then send the score to Dorico.</li>
+    <li>Press Write it out (under the section buttons), pick a track and press Write the notes, then send the score to Dorico.</li>
   </ol>
   <p class="note">Everything stays on this device and works offline. It doesn't sync between your phone, iPad and Mac: export a WAV or the score to move a song.</p>
 </details>
@@ -328,6 +328,7 @@ $('renSong').onclick=()=>{const n=(window.prompt('New name?',P.name)||'').trim()
 $('delSong').onclick=async()=>{if(!confirm('Delete "'+P.name+'" and all its recordings from this device?'))return;if(playing)stopAll();for(const t of P.tracks)for(const c of t.clips){await idel(c.id);delete PCM[c.id]}localStorage.removeItem('et.p.'+SID);LIST=LIST.filter(x=>x.id!==SID);if(!LIST.length){const id=uid();LIST=[{id,name:'My song'}];ls.set('et.p.'+id,blank('My song'))}ls.set('et.list',LIST);openSong(LIST[0].id)};
 
 
+$('goWrite').onclick=()=>{$('notes').open=true;$('notes').scrollIntoView({behavior:'smooth'})};
 /* ---------- section editor ---------- */
 const PRESETS=[['Intro',4],['Verse',8],['Pre-chorus',4],['Chorus',8],['Post-chorus',4],['Bridge',8],['Middle 8',8],['Solo',8],['Breakdown',4],['Interlude',4],['Final chorus',8],['Tag',2],['Outro',4],['Custom',4]];
 $('chips').innerHTML=PRESETS.map(([n,b])=>`<button data-n="${n}" data-b="${b}" style="background:${secCol(n)}">+ ${n}</button>`).join('');
