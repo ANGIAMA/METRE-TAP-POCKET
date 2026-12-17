@@ -12,5 +12,5 @@ Open the site in Safari, then Share → Add to Home Screen. After the first visi
 Bass sight-reading trainer (scale to chords, fresh music or your own MusicXML charts). Install: open https://angiama.github.io/METRE-TAP-POCKET/sight-line/ in Safari, Share, Add to Home Screen.
 
 
-## EIGHT TRACK
+## SOPHIA'S 8 TRACK (eight-track/)
 Tape-machine eight-track for singing parts in song form, with each track dictated into notation (MusicXML for Dorico). Install: open https://angiama.github.io/METRE-TAP-POCKET/eight-track/ in Safari (iPhone/iPad) or Chrome/Safari (Mac), then Add to Home Screen / Add to Dock.
