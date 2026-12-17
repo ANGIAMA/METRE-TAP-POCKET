@@ -37,7 +37,7 @@ header select{min-height:44px;border-radius:10px;border:1px solid var(--line);ba
 #save{font-size:13px;color:var(--soft)}
 </style>
 <header class="band">
-  <h1>METRE TAP Pocket <small style="font-size:.5em;font-weight:500;opacity:.75">v15 · 17 Dec</small></h1>
+  <h1>METRE TAP Pocket <small style="font-size:.5em;font-weight:500;opacity:.75">v16 · 17 Dec</small></h1>
   <div class="song"><select id="songSel" aria-label="Song"><option>Loading…</option></select><span id="save">Works offline</span><button id="delSong" type="button" class="mini">Remove song</button></div>
   <div class="secwrap"><div id="secRow" class="secrow"></div><label class="secloop"><input type="checkbox" id="secLoop"> Loop the section</label></div>
 </header>
@@ -214,6 +214,7 @@ main{padding-bottom:calc(var(--dockh,96px) + 24px + env(safe-area-inset-bottom,0
     <button id="copy">Copy map</button>
     <span class="filebtn"><input type="file" id="mapFile" accept=".json,application/json">Load a map file</span>
     <button id="starter">Load the Butterfly map</button>
+    <button id="retap" type="button">Tap this song again</button>
   </div>
 </section>
 </main>
@@ -449,6 +450,7 @@ for(;x+L<=buf.duration+0.01;x+=L)bars.push({t:+x.toFixed(3),m});if(bars.length<2
 const name=($('tpName').value||'My song').trim(),id=(name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'song')+(ls.get('mtp.map.'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-'))?'-'+Date.now().toString(36).slice(-4):'');
 songId=id;ls.set('mtp.song',id);adopt({title:name,first:1,unit:4,end:+(x).toFixed(3),bars,base:bars.map(b=>({...b})),sections:[]},'');dirty=true;queueSave();if(lastAB){try{await idbPut(id,lastAB)}catch{}}
 await listSongs();$('songSel').value=id;taps=[];$('tpMake').disabled=true;tpShow();say('Map made: '+bars.length+' bars of '+m+' at about '+Math.round(60*parseInt(m)/L)+' bpm. Press Play to hear it with the click, then fix any bar.');$('play').scrollIntoView({block:'center'})};
+$('retap').onclick=async()=>{if(!S)return say('No song open.',1);if(!confirm('Throw away the bar map for "'+S.title+'" and tap it again? The audio stays.'))return;const nm=S.title;if(playing)stop();try{localStorage.removeItem('mtp.map.'+songId)}catch{}let ab=lastAB;if(!ab){try{ab=await idbGet(songId)}catch{}}S=null;taps=[];$('tpMake').disabled=true;if(ab){lastAB=ab;await useAudio(ab,nm)}$('tpName').value=nm;await listSongs();tpShow();$('tapper').scrollIntoView({block:'center'});say(ab?'Map cleared. Play the song and tap on every 1 again.':'Map cleared. Load the song again, then tap the 1s.')};
 $('songSel').onchange=e=>openSong(e.target.value);
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(toMetreTap()));say('Map copied. Paste it into a note or message to the Mac.')}catch{say('Copy was refused here.',1)}};
 $('dl').onclick=async()=>{const name=(S.title||'song').replace(/[^\w -]+/g,'')+' metre_map.json';const blob=new Blob([JSON.stringify(toMetreTap())],{type:'application/json'});
