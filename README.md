@@ -6,3 +6,7 @@ Open the site in Safari, then Share → Add to Home Screen. After the first visi
 
 ## COUNT COACH
 `count-coach/` — keep the count when the click goes: Butterfly drills (cell, mirror, laps, hinges, breaks, whole song), five fade-out levels, crotchet or minim counting, tap-the-1 scoring. Open https://angiama.github.io/METRE-TAP-POCKET/count-coach/ in Safari and Add to Home Screen.
+
+
+## SIGHT LINE
+Bass sight-reading trainer (scale to chords, fresh music or your own MusicXML charts). Install: open https://angiama.github.io/METRE-TAP-POCKET/sight-line/ in Safari, Share, Add to Home Screen.
