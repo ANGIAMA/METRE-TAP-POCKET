@@ -30,7 +30,7 @@ select.btn{padding:0 10px}
 </head>
 <body>
 <header>
-  <h1>SOPHIA&#39;S 8 TRACK <small>v4 · 17 Dec</small></h1>
+  <h1>SOPHIA&#39;S 8 TRACK <small>v5 · 17 Dec</small></h1>
   <div class="top">
     <select id="songSel" class="btn" aria-label="Song"></select>
     <button id="newSong" class="btn">New song</button>
@@ -179,7 +179,7 @@ summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:p
   <div id="score"><p style="color:#555;margin:8px">Record a track, then press Write the notes.</p></div>
   <p class="note" style="margin:8px 0 0">Tap a bar to select it (it turns yellow); tap again to clear.</p>
   <div class="row" style="padding-top:12px">
-    <button id="xScore" class="btn">Score for Dorico (MusicXML)</button>
+    <button id="xScore" class="btn" style="background:#E2B356;color:#111;font-weight:800">Send to Dorico</button>
     <button id="xMix" class="btn">Mix as WAV</button>
     <button id="xTrack" class="btn">This track as WAV</button>
   </div>
@@ -454,7 +454,13 @@ $('xScore').onclick=()=>{const parts=P.tracks.map((t,i)=>({t:norm(t),i})).filter
         body+='<note>'+(e.rest?'<rest/>':`<pitch><step>${STEP[e.m%12]}</step>${ALT[e.m%12]?'<alter>1</alter>':''}<octave>${Math.floor(e.m/12)-1}</octave></pitch>`)+`<duration>${len}</duration>`+(tS?'<tie type="stop"/>':'')+(tE?'<tie type="start"/>':'')+`<voice>1</voice><type>${TYPE[bt]||'quarter'}</type>${DOT.has(bt)?'<dot/>':''}`+((tS||tE)?'<notations>'+(tS?'<tied type="stop"/>':'')+(tE?'<tied type="start"/>':'')+'</notations>':'')+(k===0&&e.ly?`<lyric number="1"><syllabic>${e.ly.kind}</syllabic><text>${esc(e.ly.s)}</text></lyric>`:'')+'</note>';at+=len})}
       body+='</measure>'});body+='</part>'});
   const xml=`<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n<score-partwise version="4.0"><work><work-title>${esc(P.name)}</work-title></work><part-list>${pl}</part-list>${body}</score-partwise>`;
-  share(fname('.musicxml'),new Blob([xml],{type:'application/vnd.recordare.musicxml+xml'}));say('Score ready: open it in Dorico.')};
+  toDorico(fname('.musicxml'),xml)};
+const isMac=/Mac/.test(navigator.platform||navigator.userAgent)&&!(navigator.maxTouchPoints>1);
+function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000)}
+async function toDorico(name,xml){const blob=new Blob([xml],{type:'application/vnd.recordare.musicxml+xml'});
+  if(isMac){say('Sending to Dorico…');for(const h of ['127.0.0.1','localhost']){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),4000);const r=await fetch('http://'+h+':8765/dorico?name='+encodeURIComponent(name),{method:'POST',body:xml,headers:{'Content-Type':'text/plain'},signal:ac.signal});clearTimeout(tm);if(r.ok){const j=await r.json();say('Opened in '+(j.app||'Dorico')+'. Saved in Oroh Play-Along > Sophias 8 Track scores.');return}}catch(e){}}
+    download(name,blob);say('Saved to your Downloads folder: double-click it to open it in Dorico. (For one-click Send to Dorico, open the OROH Master App first.)',1);return}
+  share(name,blob);say('Choose Dorico (or Save to Files) in the share sheet.')}
 
 addEventListener('resize',()=>{drawLanes();drawReels()});
 openSong(SID).then(()=>{drawReels();say('Arm a track, pick a section, press REC. Use headphones.')});
