@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bar Loop</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d0e11">
+<meta name="claude:search" content="A practice player that loops a play-along video by bar number, so a section repeats with picture and sound together, landing on beat 1 every time. Pick or edit sections, type bars, slow it down without changing pitch, add a count-in, and make a bar map by tapping the 1s. Dark stage-style player with a big bar and beat readout, like an A-B looper for musicians.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d0e11;--panel:#181a1f;--line:#2a2d35;--ink:#f2f2f0;--mute:#a3a7b0;--red:#e8251a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Inter Tight",Inter,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.on{background:var(--red);border-color:var(--red);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:baseline;justify-content:space-between;padding:16px clamp(16px,3vw,32px) 8px;max-width:1240px;margin:auto}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0;font-weight:800}
+header p{margin:0;color:var(--mute);font-size:14px}
+main{max-width:1240px;margin:auto;padding:0 clamp(16px,3vw,32px) 40px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:980px){main{grid-template-columns:minmax(0,1fr) 340px}}
+.stage{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center}
+video{width:100%;height:100%;display:block;background:#000}
+.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;border:2px dashed var(--line);border-radius:14px}
+.drop label{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:10px;background:var(--red);color:#fff;font-weight:600;cursor:pointer;margin-top:12px}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.count{position:absolute;inset:0;display:none;place-items:center;background:rgba(0,0,0,.55);font:800 clamp(80px,18vw,200px)/1 "Inter Tight",sans-serif;color:var(--red)}
+.count.show{display:grid}
+</style>
+<header>
+  <h1>Bar loop practice</h1>
+  <p id="songName">Butterfly · v25 bar map, 112 bars</p>
+</header>
+<main>
+<section>
+  <div class="stage" id="stage">
+    <video id="vid" playsinline preload="auto"></video>
+    <div class="drop" id="drop">
+      <div>
+        <div style="font-size:18px;font-weight:600">Open the play-along MP4</div>
+        <div style="color:var(--mute);font-size:14px">It plays from your own device and isn't uploaded anywhere.</div>
+        <label>Choose video<input type="file" id="file" accept="video/*,.mp4,.m4v,.mov"></label>
+      </div>
+    </div>
+    <div class="count" id="count"></div>
+  </div>
+<style>
+.read{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.read div{background:var(--panel);border-radius:12px;padding:10px 14px}
+.read span{display:block;color:var(--mute);font-size:13px}
+.read b{font:800 clamp(26px,4vw,40px)/1.1 "Inter Tight",sans-serif}
+.beats{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.beats i{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:14px;font-weight:600;color:var(--mute)}
+.beats i.g{margin-inline-start:14px}
+.beats i.now{background:var(--red);border-color:var(--red);color:#fff}
+.bar{height:10px;background:var(--panel);border-radius:6px;margin-top:12px;position:relative;overflow:hidden}
+.bar em{position:absolute;top:0;bottom:0;background:rgba(232,37,26,.35)}
+.bar s{position:absolute;top:0;bottom:0;width:3px;background:var(--ink)}
+</style>
+  <div class="read">
+    <div><span>Bar</span><b id="rBar">–</b></div>
+    <div><span>Section</span><b id="rSec" style="font-size:clamp(18px,2.6vw,26px)">–</b></div>
+    <div><span>Metre</span><b id="rTs" style="font-size:clamp(18px,2.6vw,26px)">–</b></div>
+  </div>
+  <div class="beats" id="beats"></div>
+  <div class="bar" id="track"><em id="loopZone"></em><s id="head"></s></div>
+</section>
+<style>
+aside{display:grid;gap:14px;align-content:start}
+.card{background:var(--panel);border-radius:14px;padding:14px}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--mute);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{padding:0 12px;font-size:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.num{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.num button{border:0;border-radius:0;width:40px;padding:0;background:transparent}
+.num input{width:56px;text-align:center;border:0;background:transparent;font-size:18px;font-weight:600;min-height:44px}
+input[type=range]{width:100%;accent-color:var(--red);min-height:44px}
+select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;width:100%}
+.play{width:100%;font-size:18px;font-weight:700;min-height:56px}
+.hint{color:var(--mute);font-size:13px;margin:8px 0 0}
+</style>
+<aside>
+  <div class="card" id="appCard" hidden>
+    <h2>Song and video</h2>
+    <select id="songSel" aria-label="Song"></select>
+    <select id="vidSel" aria-label="Video" style="margin-top:8px"></select>
+    <p class="hint" id="appHint">Videos come from the song's folder on this Mac. <a href="/" style="color:var(--ink)">Back to the Master App</a></p>
+  </div>
+  <div class="card">
+    <button class="play on" id="play">Play loop</button>
+    <p class="hint">Space: play or pause · L: loop on or off</p>
+  </div>
+  <div class="card">
+    <h2>Sections</h2>
+    <div class="chips" id="chips"></div>
+    <div class="row" style="margin-top:10px"><button id="secEdit">Edit sections</button></div>
+    <div id="secEd" hidden></div>
+  </div>
+  <div class="card">
+    <h2>Loop these bars</h2>
+    <div class="row">
+      <div class="num"><button id="fMinus" aria-label="Start bar down">−</button><input id="from" inputmode="numeric" value="13" aria-label="Start bar"><button id="fPlus" aria-label="Start bar up">+</button></div>
+      <span>to</span>
+      <div class="num"><button id="tMinus" aria-label="End bar down">−</button><input id="to" inputmode="numeric" value="24" aria-label="End bar"><button id="tPlus" aria-label="End bar up">+</button></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button id="setA" style="flex:1">Start here</button>
+      <button id="setB" style="flex:1">End here</button>
+      <button id="loopBtn" class="on" style="flex:1">Loop on</button>
+    </div>
+    <p class="hint" id="loopInfo"></p>
+  </div>
+  <div class="card">
+    <h2>Speed <b id="spdTxt">100%</b></h2>
+    <input type="range" id="speed" min="50" max="110" step="5" value="100" aria-label="Speed">
+    <div class="chips"><button data-s="60">60%</button><button data-s="75">75%</button><button data-s="90">90%</button><button data-s="100">100%</button></div>
+  </div>
+  <div class="card">
+    <h2>Count-in</h2>
+    <select id="countIn" aria-label="Count-in">
+      <option value="every">Before every pass</option>
+      <option value="first" selected>First pass only</option>
+      <option value="off">Off</option>
+    </select>
+    <p class="hint">Counts the first bar of the loop out loud in clicks, in its own grouping (e.g. 1 2 3 · 1 2 3).</p>
+  </div>
+  <div class="card">
+    <h2>Bar map for this video</h2>
+    <p class="hint" id="mapInfo" style="margin:0 0 10px"></p>
+    <div class="row"><label style="font-size:14px;color:var(--mute)">Beats in a bar <input id="mkBeats" type="number" min="1" max="16" value="4" style="width:64px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);text-align:center;font-size:16px"></label></div>
+    <h2 style="margin-top:14px">Make one by tapping</h2>
+    <div class="row"><button id="tapStart" style="flex:1">Start tapping</button><button id="tapHit" style="flex:1" disabled>TAP on each 1</button></div>
+    <p class="hint">Press Start, then tap on beat 1 of every bar as the video plays (or press T). Press Finish at the end.</p>
+    <h2 style="margin-top:14px">Or steady tempo</h2>
+    <div class="row"><label style="font-size:14px;color:var(--mute)">Tempo <input id="mkBpm" type="number" min="30" max="320" value="120" style="width:76px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);text-align:center;font-size:16px"></label><button id="mkTapT">Tap tempo</button></div>
+    <div class="row" style="margin-top:8px"><button id="mkOne" style="flex:1">Bar 1 starts here</button><button id="mkGo" style="flex:1">Make the map</button></div>
+    <p class="hint" id="mkInfo">Pause the video on beat 1 of bar 1, press Bar 1 starts here, set the tempo, then Make the map.</p>
+    <h2 style="margin-top:14px">Move a map between devices</h2>
+    <div class="row"><button id="mapCopy" style="flex:1">Copy map</button><label style="flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer">Load a map file<input type="file" id="mapFile" accept=".json,application/json" aria-label="Bar map file" style="position:absolute;width:1px;height:1px;opacity:0"></label></div>
+    <textarea id="mapPaste" rows="2" placeholder="Or paste a copied map here" style="width:100%;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px;padding:8px"></textarea>
+  </div>
+</aside>
+</main>
+<script>
+{
+const MAP={"title":"Butterfly","end":319.216,"sections":[{"bar":1,"name":"INTRO"},{"bar":13,"name":"V1"},{"bar":25,"name":"VAMP"},{"bar":28,"name":"V2"},{"bar":39,"name":"INTRO IDEA \u00b7 SOLO"},{"bar":84,"name":"INT"},{"bar":86,"name":"V3"},{"bar":94,"name":"OUTRO"}],"bars":[[1.016,"6/4 3+3"],[3.366,"8/4 3+2+3"],[6.5,"6/4 3+3"],[8.85,"8/4 3+2+3"],[11.982,"6/4 3+3"],[14.292,"8/4 3+2+3"],[17.374,"6/4 3+3"],[19.702,"8/4 3+2+3"],[22.807,"6/4 3+3"],[25.153,"8/4 3+2+3"],[28.241,"6/4 3+3"],[30.552,"8/4 3+2+3"],[33.628,"6/4 3+3"],[35.967,"8/4 3+2+3"],[39.125,"6/4 3+3"],[41.476,"10/4 3+2+5"],[45.442,"8/4"],[48.626,"6/4"],[51.014,"8/4"],[54.198,"8/4"],[57.382,"8/4"],[60.576,"8/4"],[63.686,"10/4"],[67.732,"6/4"],[70.127,"8/4"],[73.305,"8/4"],[76.493,"8/4"],[79.679,"6/4 3+3"],[82.059,"8/4 3+2+3"],[85.287,"6/4 3+3"],[87.69,"8/4 3+2+3"],[90.916,"6/4"],[93.364,"10/4"],[97.433,"8/4"],[100.646,"8/4"],[103.79,"8/4"],[106.966,"8/4"],[110.176,"8/4"],[113.38,"6/4"],[115.782,"8/4"],[118.956,"8/4"],[122.12,"6/4"],[124.471,"6/4 3+3"],[126.816,"8/4 3+2+3"],[129.904,"8/4 3+2+3"],[133.009,"6/4 3+3"],[135.338,"6/4 3+3"],[137.671,"8/4 3+2+3"],[140.748,"8/4 3+2+3"],[143.839,"6/4 3+3"],[146.158,"6/4 3+3"],[148.48,"8/4 3+2+3"],[151.58,"8/4 3+2+3"],[154.645,"6/4 3+3"],[156.944,"6/4 3+3"],[159.277,"8/4 3+2+3"],[162.389,"8/4 3+2+3"],[165.527,"6/4 3+3"],[167.88,"6/4 3+3"],[170.214,"8/4 3+2+3"],[173.314,"8/4 3+2+3"],[176.419,"6/4 3+3"],[178.747,"6/4 3+3"],[181.081,"8/4 3+2+3"],[184.157,"8/4 3+2+3"],[187.269,"6/4 3+3"],[189.603,"6/4 3+3"],[191.901,"8/4 3+2+3"],[194.966,"8/4 3+2+3"],[198.091,"6/4 3+3"],[200.435,"6/4 3+3"],[202.791,"8/4 3+2+3"],[205.903,"8/4 3+2+3"],[209.001,"6/4 3+3"],[211.325,"6/4 3+3"],[213.635,"8/4 3+2+3"],[216.747,"8/4 3+2+3"],[219.838,"6/4 3+3"],[222.157,"6/4 3+3"],[224.479,"8/4 3+2+3"],[227.59,"8/4 3+2+3"],[230.715,"6/4 3+3"],[233.059,"6/4 3+3"],[235.462,"8/4 3+2+3"],[238.62,"8/4 3+2+3"],[241.811,"8/4"],[244.92,"6/4"],[247.465,"10/4"],[251.598,"8/4"],[254.814,"8/4"],[257.972,"8/4"],[261.217,"8/4"],[264.473,"8/4"],[267.707,"2/4"],[268.6,"6/4 3+3"],[270.965,"8/4 3+2+3"],[274.15,"8/4"],[277.351,"8/4 3+2+3"],[280.543,"6/4 3+3"],[282.958,"8/4 3+2+3"],[286.116,"8/4 3+2+3"],[289.293,"6/4 3+3"],[291.677,"6/4 3+3"],[293.999,"8/4 3+2+3"],[297.169,"8/4 3+2+3"],[300.334,"6/4 3+3"],[302.707,"6/4 3+3"],[305.017,"8/4 3+2+3"],[308.152,"8/4 3+2+3"],[311.282,"6/4 3+3"],[313.632,"6/4 3+3"],[316.0,"8/4 3+2+3"]]};
+const $=i=>document.getElementById(i), V=$('vid');
+let B=[], SECS=[], loopOn=true, A=13, Z=24, counting=false, firstPass=true, actx=null;
+let CUR=null,VKEY='';
+function drawChips(){$('chips').innerHTML=SECS.map((s,i)=>{const to=(SECS[i+1]?SECS[i+1].bar-1:B.length);return `<button data-a="${s.bar}" data-z="${to}">${esc(s.name)} <small style="color:var(--mute)">${s.bar}–${to}</small></button>`}).join('')}
+function keep(){if(!CUR)return;CUR.sections=SECS;if(VKEY){try{localStorage.setItem(VKEY,JSON.stringify(CUR))}catch(e){}}$('mapInfo').textContent=B.length+' bars'+(VKEY?' · saved on this device for this video':'')}
+function drawSecEd(){$('secEd').innerHTML=SECS.map((s,i)=>`<div class="row" style="margin-top:8px"><input data-n="${i}" value="${esc(s.name)}" aria-label="Section name" style="flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px"><span style="color:var(--mute);font-size:14px">from bar</span><input data-b="${i}" type="number" min="1" max="${B.length}" value="${s.bar}" aria-label="Start bar" style="width:70px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);text-align:center;font-size:16px"><button data-x="${i}" aria-label="Delete section" style="padding:0 12px">✕</button></div>`).join('')+`<div class="row" style="margin-top:10px"><button id="secAdd" style="flex:1">Add a section at the current bar</button><button id="secDone">Done</button></div><p class="hint">Each section runs until the next one starts.</p>`}
+function build(m){
+  CUR=m;SECS=(m.sections&&m.sections.length?m.sections:[{bar:1,name:'Whole song'}]).map(x=>({bar:+x.bar,name:String(x.name)})).sort((a,b)=>a.bar-b.bar);
+  B=m.bars.map((b,i)=>{const n=parseInt(b[1]),e=i+1<m.bars.length?m.bars[i+1][0]:(m.end||b[0]+n*0.5);
+    const g=b[1].includes(' ')?b[1].split(' ')[1].split('+').map(Number):({6:[3,3],8:[4,4],10:[4,4,2]}[n]||[n]);
+    return {s:b[0],e,n,bd:(e-b[0])/n,ts:b[1],g}});
+  drawChips();if(!$('secEd').hidden)drawSecEd();
+  setLoop(Math.min(A,B.length),Math.min(Z,B.length));keep();
+}
+function useVideo(f){V.src=URL.createObjectURL(f);$('drop').style.display='none';VKEY='barloop.map.'+f.name;let m=null;try{m=JSON.parse(localStorage.getItem(VKEY)||'null')}catch(e){}
+  if(m&&m.bars){build(m);$('songName').textContent=f.name.replace(/\.[^.]+$/,'')+' · '+m.bars.length+' bars'}else keep();
+  V.addEventListener('loadedmetadata',()=>{setLoop(A,Z);V.currentTime=B[A-1].s},{once:true})}
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function secOf(bar){let n='';for(const s of SECS)if(s.bar<=bar)n=s.name;return n}
+function barAt(t){if(!B.length||t<B[0].s)return -1;for(let i=0;i<B.length;i++)if(t<B[i].e)return i;return B.length-1}
+function setLoop(a,z){a=Math.max(1,Math.min(B.length,a|0||1));z=Math.max(a,Math.min(B.length,z|0||a));A=a;Z=z;$('from').value=a;$('to').value=z;
+  const len=B[z-1].e-B[a-1].s;$('loopInfo').textContent=`Bars ${a}–${z} · ${secOf(a)} · ${len.toFixed(1)} s a pass`;
+  const D=V.duration||B[B.length-1].e;$('loopZone').style.left=(B[a-1].s/D*100)+'%';$('loopZone').style.width=(len/D*100)+'%';save()}
+function save(){try{localStorage.setItem('barloop',JSON.stringify({A,Z,sp:$('speed').value,ci:$('countIn').value}))}catch(e){}}
+try{const s=JSON.parse(localStorage.getItem('barloop')||'null');if(s){A=s.A;Z=s.Z;$('speed').value=s.sp;$('countIn').value=s.ci}}catch(e){}
+function setSpeed(v){$('speed').value=v;V.playbackRate=v/100;V.preservesPitch=true;V.webkitPreservesPitch=true;$('spdTxt').textContent=v+'%';save()}
+function click(at,strong){const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=strong?1500:1000;g.gain.setValueAtTime(0.0001,at);g.gain.exponentialRampToValueAtTime(strong?0.9:0.5,at+0.002);g.gain.exponentialRampToValueAtTime(0.0001,at+0.06);o.connect(g).connect(actx.destination);o.start(at);o.stop(at+0.08)}
+function startPass(){
+  const b=B[A-1];V.currentTime=b.s;
+  const doCount=$('countIn').value==='every'||($('countIn').value==='first'&&firstPass);firstPass=false;
+  if(!doCount){V.play().catch(()=>{});return}
+  counting=true;V.pause();if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();actx.resume();
+  const beat=b.bd/(V.playbackRate||1),t0=actx.currentTime+0.15;let k=0;const starts=new Set();let acc=0;for(const x of b.g){starts.add(acc);acc+=x}
+  const labels=[];for(const x of b.g)for(let j=1;j<=x;j++)labels.push(j);
+  for(let i=0;i<b.n;i++)click(t0+i*beat,starts.has(i));
+  const show=()=>{const i=Math.floor((actx.currentTime-t0)/beat);if(i>=b.n){$('count').classList.remove('show');counting=false;V.play().catch(()=>{});return}
+    if(i>=0){$('count').textContent=labels[i];$('count').classList.add('show')}requestAnimationFrame(show)};
+  setTimeout(()=>{V.currentTime=b.s},0);requestAnimationFrame(show);
+}
+function tick(){
+  const t=V.currentTime,i=barAt(t);
+  if(loopOn&&!counting&&!V.paused&&B.length&&t>=B[Z-1].e-0.015)startPass();
+  if(i>=0){const b=B[i],k=Math.min(b.n-1,Math.floor((t-b.s)/b.bd));$('rBar').textContent=i+1;$('rSec').textContent=secOf(i+1);$('rTs').textContent=b.ts;
+    if($('beats').dataset.bar!=i){let h='',acc=0;b.g.forEach((x,gi)=>{for(let j=1;j<=x;j++){h+=`<i class="${gi&&j===1?'g':''}">${j}</i>`}});$('beats').innerHTML=h;$('beats').dataset.bar=i}
+    [...$('beats').children].forEach((el,j)=>el.classList.toggle('now',j===k&&!counting))}
+  else{$('rBar').textContent='–';$('rSec').textContent='Before bar 1';$('rTs').textContent='–'}
+  const D=V.duration||1;$('head').style.left=(t/D*100)+'%';
+  requestAnimationFrame(tick)}
+function play(){if(!V.src)return $('file').click();if(V.paused&&!counting){const t=V.currentTime;if(loopOn&&(t<B[A-1].s-0.05||t>=B[Z-1].e-0.05)){firstPass=true;startPass()}else V.play().catch(()=>{})}else{V.pause();counting=false;$('count').classList.remove('show')}}
+V.addEventListener('play',()=>$('play').textContent='Pause');V.addEventListener('pause',()=>$('play').textContent=loopOn?'Play loop':'Play');
+$('file').addEventListener('change',e=>{const f=e.target.files[0];if(f)useVideo(f)});
+$('stage').addEventListener('dragover',e=>e.preventDefault());$('stage').addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)useVideo(f)});
+$('mapFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const m=JSON.parse(await f.text());if(!m.bars)throw 0;build(m);$('songName').textContent=f.name.replace(/\.json$/,'')+` · ${m.bars.length} bars`}catch(x){$('loopInfo').textContent='That file is not a METRE TAP bar map.'}});
+$('play').addEventListener('click',play);
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setLoop(+b.dataset.a,+b.dataset.z);firstPass=true;if(V.src){startPass()}});
+$('from').addEventListener('change',()=>setLoop(+$('from').value,Math.max(+$('from').value,Z)));$('to').addEventListener('change',()=>setLoop(A,+$('to').value));
+$('fMinus').onclick=()=>setLoop(A-1,Z);$('fPlus').onclick=()=>setLoop(A+1,Math.max(A+1,Z));$('tMinus').onclick=()=>setLoop(A,Z-1);$('tPlus').onclick=()=>setLoop(A,Z+1);
+$('setA').onclick=()=>{const i=barAt(V.currentTime);if(i>=0)setLoop(i+1,Math.max(i+1,Z))};$('setB').onclick=()=>{const i=barAt(V.currentTime);if(i>=0)setLoop(Math.min(A,i+1),i+1)};
+$('loopBtn').onclick=()=>{loopOn=!loopOn;$('loopBtn').classList.toggle('on',loopOn);$('loopBtn').textContent=loopOn?'Loop on':'Loop off'};
+$('speed').addEventListener('input',()=>setSpeed(+$('speed').value));document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>setSpeed(+b.dataset.s));
+$('countIn').addEventListener('change',save);
+$('track').addEventListener('click',e=>{if(!V.duration)return;const r=$('track').getBoundingClientRect();V.currentTime=(e.clientX-r.left)/r.width*V.duration});
+$('secEdit').onclick=()=>{$('secEd').hidden=!$('secEd').hidden;if(!$('secEd').hidden)drawSecEd()};
+$('secEd').addEventListener('change',e=>{const t=e.target;if(t.dataset.n!=null){SECS[+t.dataset.n].name=t.value.trim()||'Section'}else if(t.dataset.b!=null){SECS[+t.dataset.b].bar=Math.max(1,Math.min(B.length,Math.round(+t.value)||1));SECS.sort((a,b)=>a.bar-b.bar)}else return;drawChips();drawSecEd();keep()});
+$('secEd').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.x!=null){if(SECS.length>1)SECS.splice(+t.dataset.x,1)}else if(t.id==='secAdd'){const i=barAt(V.currentTime),bar=i>=0?i+1:A;if(!SECS.some(s=>s.bar===bar)){SECS.push({bar,name:'New section'});SECS.sort((a,b)=>a.bar-b.bar)}}else if(t.id==='secDone'){$('secEd').hidden=true;return}else return;drawChips();drawSecEd();keep()});
+let TAPS=null;const nb=()=>Math.max(1,Math.min(16,Math.round(+$('mkBeats').value)||4));
+function newMap(times,end,label){const n=nb();A=1;Z=Math.min(4,times.length);build({unit:4,bars:times.map(t=>[+t.toFixed(3),n+'/4']),end:+end.toFixed(3),sections:[{bar:1,name:'Whole song'}]});$('mkInfo').textContent=label;if(!$('songName').textContent.includes('your map'))$('songName').textContent=$('songName').textContent.split(' · ')[0]+' · your map, '+times.length+' bars'}
+$('tapStart').onclick=()=>{if(!V.src){$('file').click();return}if(TAPS){const t=TAPS;TAPS=null;$('tapStart').textContent='Start tapping';$('tapHit').disabled=true;V.pause();if(t.length<2){$('mkInfo').textContent='Tap at least two bars.';return}const d=t.slice(1).map((x,i)=>x-t[i]).sort((a,b)=>a-b),md=d[d.length>>1];newMap(t,Math.min(V.duration||1e9,t[t.length-1]+md),'Map made from '+t.length+' taps. Loop a few bars to check it; tap again if it is out.');return}
+  TAPS=[];loopOn=false;$('loopBtn').classList.remove('on');$('loopBtn').textContent='Loop off';$('tapStart').textContent='Finish';$('tapHit').disabled=false;$('mkInfo').textContent='Tapping: tap on beat 1 of every bar.';V.play().catch(()=>{})};
+function tapHit(){if(!TAPS)return;const t=V.currentTime;if(!TAPS.length||t-TAPS[TAPS.length-1]>0.25){TAPS.push(t);$('tapHit').textContent='Bar '+(TAPS.length+1)+' next'}}
+$('tapHit').addEventListener('pointerdown',e=>{e.preventDefault();tapHit()});
+let TT=[],ONE=null;$('mkTapT').onclick=()=>{const n=performance.now();if(TT.length&&n-TT[TT.length-1]>2500)TT=[];TT.push(n);if(TT.length>1){const d=(TT[TT.length-1]-TT[0])/(TT.length-1);$('mkBpm').value=Math.round(60000/d)}};
+$('mkOne').onclick=()=>{ONE=V.currentTime||0;$('mkInfo').textContent='Bar 1 starts at '+ONE.toFixed(2)+' s. Set the tempo, then Make the map.'};
+$('mkGo').onclick=()=>{if(!V.duration){$('mkInfo').textContent='Choose the video first.';return}const bpm=+$('mkBpm').value;if(!(bpm>=30&&bpm<=320)){$('mkInfo').textContent='Set a tempo between 30 and 320.';return}const len=60/bpm*nb(),st=ONE??0,t=[];for(let x=st;x<V.duration-len*0.5;x+=len)t.push(x);newMap(t,Math.min(V.duration,st+t.length*len),'Steady map: '+t.length+' bars at '+bpm+' bpm. If it drifts, nudge the tempo or tap the bars instead.')};
+$('mapCopy').onclick=async()=>{const txt=JSON.stringify(CUR);try{await navigator.clipboard.writeText(txt);$('mapInfo').textContent='Map copied: paste it into a note or message, then into this box on the other device.'}catch(e){$('mapPaste').value=txt;$('mapPaste').select();$('mapInfo').textContent='Select all the text in the box and copy it.'}};
+$('mapPaste').addEventListener('change',()=>{try{const m=JSON.parse($('mapPaste').value);if(!m.bars)throw 0;build(m);$('mapPaste').value='';$('mapInfo').textContent='Map loaded: '+m.bars.length+' bars.'}catch(e){$('mapInfo').textContent='That text is not a bar map.'}});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;if(TAPS&&(e.key==='t'||e.key==='T')){tapHit();return}if(e.code==='Space'){e.preventDefault();play()}if(e.key==='l'||e.key==='L')$('loopBtn').click()});
+build(JSON.parse(JSON.stringify(MAP)));setSpeed(+$('speed').value);requestAnimationFrame(tick);
+const P=new URLSearchParams(location.search);
+async function loadJob(job){
+  try{const d=await (await fetch('/metre/data?job='+encodeURIComponent(job))).json();
+    if(d.ready){VKEY='barloop.job.'+job;let sv=null;try{sv=JSON.parse(localStorage.getItem(VKEY)||'null')}catch(e){}if(sv&&sv.sections&&d.map.bars.length===(sv.bars||[]).length)d.map.sections=sv.sections;build(d.map);$('songName').textContent=(d.title||job)+' · '+d.map.bars.length+' bars'}
+    else $('appHint').textContent='This song has no bar map yet: map it in METRE TAP first.';}catch(e){}
+  let v=[];try{v=await (await fetch('/loop/videos?job='+encodeURIComponent(job))).json()}catch(e){}
+  $('vidSel').innerHTML=v.length?v.map(p=>`<option value="${esc(p)}">${esc(p.split('/').pop())}</option>`).join(''):'<option value="">No MP4s in this song folder yet</option>';
+  const pref=v.find(p=>/BASS UP/i.test(p)&&/CURSOR/i.test(p))||v.find(p=>/BASS UP/i.test(p))||v[0];
+  if(pref){$('vidSel').value=pref;loadVid(job,pref)}
+  $('vidSel').onchange=()=>{if($('vidSel').value)loadVid(job,$('vidSel').value)};
+}
+function loadVid(job,p){firstPass=true;V.src='/loop/video?job='+encodeURIComponent(job)+'&path='+encodeURIComponent(p);$('drop').style.display='none';
+  V.addEventListener('loadedmetadata',()=>{setLoop(A,Z);V.currentTime=B[A-1].s},{once:true})}
+(async()=>{let jobs;try{const r=await fetch('/jobs');if(!r.ok)return;jobs=await r.json()}catch(e){return}
+  if(!Array.isArray(jobs)||!jobs.length)return;
+  $('appCard').hidden=false;
+  $('songSel').innerHTML=jobs.map(j=>`<option value="${esc(j.job)}">${esc(j.title?j.title+' · '+j.job.slice(0,10):j.job)}</option>`).join('');
+  const want=P.get('job')||(jobs.find(j=>/butterfly/i.test(j.job)&&j.mode==='metre')||jobs[0]).job;
+  $('songSel').value=want;$('songSel').onchange=()=>loadJob($('songSel').value);loadJob(want);})();
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>

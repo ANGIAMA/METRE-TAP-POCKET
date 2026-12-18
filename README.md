@@ -17,3 +17,6 @@ Tape-machine eight-track for singing parts in song form, with each track dictate
 
 ### Sing and Compare (EIGHT TRACK v7)
 COMPARE section: load a MusicXML/.mxl part, sing it on a track, and check every note for pitch and timing, bar by bar, with a picture of right, off-the-beat, wrong, missed and extra notes.
+
+## BAR LOOP
+Loop a play-along video by bars, offline. Make a bar map by tapping the 1s or from a steady tempo; edit the sections. Install: open https://angiama.github.io/METRE-TAP-POCKET/bar-loop/ in Safari, then Add to Home Screen.
