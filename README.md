@@ -20,3 +20,6 @@ COMPARE section: load a MusicXML/.mxl part, sing it on a track, and check every 
 
 ## BAR LOOP
 Loop a play-along video by bars, offline. Make a bar map by tapping the 1s or from a steady tempo; edit the sections. Install: open https://angiama.github.io/METRE-TAP-POCKET/bar-loop/ in Safari, then Add to Home Screen.
+
+## LOOP
+`loop.html` - loop any bars of a play-along MP4 on the iPad, iPhone or Mac. Videos are kept inside the app and work offline. Play-alongs made from 19 Dec 2026 carry their own bar map, so each bar is a button; for older videos, tap the bars in once. Mac keys: Space play, L loop, left and right arrows move the loop, - and + speed, F full screen.
