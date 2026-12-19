@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="LOOP">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>LOOP · practice player</title>
+<style>
+:root{--bg:#0b0d12;--card:#151922;--line:#262c38;--ink:#eef1f6;--mut:#8b93a3;--red:#e22d2d;--gold:#d8a13a;--a:#2fbf71;--b:#e0533a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 8px)}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px}
+header h1{font-size:20px;margin:0;letter-spacing:.06em}
+header h1 b{color:var(--red)}
+#title{font-size:13px;color:var(--mut);max-width:60%;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vid{background:#000;position:relative}
+video{width:100%;display:block;max-height:56vh;background:#000}
+.empty{padding:28px 16px;text-align:center;color:var(--mut)}
+.wrap{padding:10px 12px;display:flex;flex-direction:column;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,.btn{appearance:none;border:1px solid var(--line);background:#1d2330;color:var(--ink);border-radius:11px;padding:11px 12px;font-size:15px;font-weight:600;min-height:46px;flex:1;text-align:center;cursor:pointer}
+button:active{transform:scale(.97)}
+button.on{background:var(--red);border-color:var(--red)}
+button.a{border-color:var(--a);color:var(--a)}button.b{border-color:var(--b);color:var(--b)}
+input[type=text]{flex:1;min-width:0;background:#0f131a;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:11px;font-size:15px}
+input[type=file]{display:none}
+.lbl{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+.time{font-variant-numeric:tabular-nums;font-size:15px;min-width:64px;text-align:center}
+.bar{position:relative;height:34px;background:#0f131a;border-radius:9px;border:1px solid var(--line);touch-action:none;overflow:hidden}
+.bar .loop{position:absolute;top:0;bottom:0;background:rgba(226,45,45,.25);border-left:2px solid var(--a);border-right:2px solid var(--b)}
+.bar .head{position:absolute;top:0;bottom:0;width:2px;background:#fff}
+.sp{display:flex;gap:6px}.sp button{min-height:40px;padding:8px 4px;font-size:14px}
+.saved button{flex:none;font-weight:500;font-size:14px;min-height:38px;padding:7px 10px}
+.saved .x{color:var(--mut);border:none;background:none;min-height:38px;padding:0 6px}
+.dock{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 18%);padding:14px 12px 4px}
+.big{font-size:18px;min-height:56px}
+small{color:var(--mut)}
+</style>
+</head>
+<body>
+<header><h1><b>●</b> LOOP</h1><div id="title">no video loaded</div></header>
+<div class="vid"><video id="v" playsinline webkit-playsinline preload="auto"></video><div class="empty" id="empty">Open a play-along MP4 from Dropbox (Files) or paste a Dropbox link below.</div></div>
+<div class="wrap">
+  <div class="card">
+    <div class="lbl">Open</div>
+    <div class="row"><label class="btn" for="file">📂 Choose MP4 (Files → Dropbox)</label><input type="file" id="file" accept="video/*,.mp4,.m4v,.mov,audio/*"></div>
+    <div class="row" style="margin-top:8px"><input type="text" id="link" placeholder="…or paste a Dropbox share link" autocomplete="off" autocapitalize="off"><button id="go" style="flex:none">Load</button></div>
+  </div>
+  <div class="card">
+    <div class="row"><span class="time" id="cur">0:00.0</span><div class="bar" id="bar" style="flex:1"><div class="loop" id="lp" style="display:none"></div><div class="head" id="hd"></div></div><span class="time" id="dur">0:00</span></div>
+    <div class="row" style="margin-top:10px">
+      <button class="a" id="setA">A here</button><button class="b" id="setB">B here</button><button id="loopT">Loop OFF</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="a-">A −0.1</button><button id="a+">A +0.1</button><button id="b-">B −0.1</button><button id="b+">B +0.1</button>
+    </div>
+    <div class="row" style="margin-top:6px"><small id="ab">A —  ·  B —</small></div>
+  </div>
+  <div class="card">
+    <div class="lbl">Speed (pitch stays the same)</div>
+    <div class="sp" id="sp"></div>
+    <div class="row" style="margin-top:8px"><label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="lead"> Pause <select id="gap"><option value="0">0</option><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option></select> seconds before each repeat</label></div>
+  </div>
+  <div class="card">
+    <div class="lbl">Saved loops for this video</div>
+    <div class="row"><input type="text" id="nm" placeholder="name, e.g. Verse bars 9–16"><button id="save" style="flex:none">Save</button></div>
+    <div class="row saved" id="saved" style="margin-top:8px"></div>
+  </div>
+  <div class="card"><small>Turn the phone sideways or tap ⛶ for a bigger score. In the video the bar number shows top right — set A on the bar's red line, B on the next bar's, then nudge. Loops are kept on this phone for each file name.</small></div>
+</div>
+<div class="dock"><div class="row"><button id="back" class="big">⟲ 5s</button><button id="play" class="big" style="flex:2">▶ Play</button><button id="toA" class="big">⇤ A</button><button id="fs" class="big" style="flex:none;padding:0 14px">⛶</button></div></div>
+<script>
+const $=id=>document.getElementById(id),v=$('v');let A=null,B=null,loop=false,name='',waiting=false;
+const fmt=t=>{if(t==null||isNaN(t))return'—';const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1)};
+const store={get(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},set(k,x){try{localStorage.setItem(k,JSON.stringify(x))}catch(e){}}};
+function load(src,n){v.src=src;name=n||'video';$('title').textContent=name;$('empty').style.display='none';A=B=null;loop=false;upd();v.load();showSaved();const last=store.get('last:'+name);if(last){A=last.A;B=last.B;upd()}}
+$('file').onchange=e=>{const f=e.target.files[0];if(f)load(URL.createObjectURL(f),f.name)};
+function dbx(u){u=u.trim();if(!u)return'';try{const x=new URL(u);if(x.hostname.endsWith('dropbox.com')){x.searchParams.delete('dl');x.searchParams.set('raw','1')}return x.toString()}catch(e){return u}}
+$('go').onclick=()=>{const u=dbx($('link').value);if(u)load(u,decodeURIComponent(u.split('/').pop().split('?')[0]))};
+const SP=[50,60,70,75,80,90,100];SP.forEach(p=>{const b=document.createElement('button');b.textContent=p+'%';b.onclick=()=>{v.playbackRate=p/100;try{v.preservesPitch=true;v.webkitPreservesPitch=true}catch(e){};[...$('sp').children].forEach(c=>c.classList.toggle('on',c===b))};if(p===100)b.classList.add('on');$('sp').appendChild(b)});
+function upd(){$('ab').textContent='A '+fmt(A)+'  ·  B '+fmt(B)+(A!=null&&B!=null?'  ·  '+(B-A).toFixed(1)+' s':'');$('loopT').textContent='Loop '+(loop?'ON':'OFF');$('loopT').classList.toggle('on',loop);
+ const d=v.duration||0,lp=$('lp');if(d&&A!=null&&B!=null&&B>A){lp.style.display='block';lp.style.left=(A/d*100)+'%';lp.style.width=((B-A)/d*100)+'%'}else lp.style.display='none';if(name)store.set('last:'+name,{A,B})}
+$('setA').onclick=()=>{A=v.currentTime;if(B!=null&&B<=A)B=null;upd()};
+$('setB').onclick=()=>{B=v.currentTime;if(A==null||A>=B)A=Math.max(0,B-4);loop=true;upd();v.currentTime=A};
+$('loopT').onclick=()=>{if(A!=null&&B!=null){loop=!loop;upd()}};
+[['a-',()=>A=Math.max(0,(A||0)-.1)],['a+',()=>A=(A||0)+.1],['b-',()=>B=Math.max(0,(B||0)-.1)],['b+',()=>B=(B||0)+.1]].forEach(([id,f])=>$(id).onclick=()=>{f();upd();if(loop&&A!=null)v.currentTime=A});
+$('play').onclick=()=>{if(v.paused){if(loop&&A!=null&&(v.currentTime<A||v.currentTime>=B))v.currentTime=A;v.play()}else v.pause()};
+v.onplay=()=>$('play').textContent='❚❚ Pause';v.onpause=()=>{if(!waiting)$('play').textContent='▶ Play'};
+$('fs').onclick=()=>{try{if(v.webkitEnterFullscreen)v.webkitEnterFullscreen();else v.requestFullscreen()}catch(e){}};
+$('back').onclick=()=>v.currentTime=Math.max(0,v.currentTime-5);
+$('toA').onclick=()=>{if(A!=null)v.currentTime=A};
+v.onloadedmetadata=()=>{$('dur').textContent=fmt(v.duration).replace(/\.\d$/,'');upd()};
+function tick(){const t=v.currentTime,d=v.duration||0;$('cur').textContent=fmt(t);if(d)$('hd').style.left=(t/d*100)+'%';
+ if(loop&&A!=null&&B!=null&&!v.paused&&t>=B&&!waiting){const g=$('lead').checked?+$('gap').value:0;if(g>0){waiting=true;v.pause();v.currentTime=A;setTimeout(()=>{waiting=false;v.play()},g*1000)}else v.currentTime=A}
+ requestAnimationFrame(tick)}requestAnimationFrame(tick);
+function seekAt(x){const r=$('bar').getBoundingClientRect(),d=v.duration||0;if(d)v.currentTime=Math.min(d,Math.max(0,(x-r.left)/r.width*d))}
+$('bar').addEventListener('pointerdown',e=>{seekAt(e.clientX);const mv=ev=>seekAt(ev.clientX),up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};addEventListener('pointermove',mv);addEventListener('pointerup',up)});
+function showSaved(){const s=store.get('loops:'+name)||[],box=$('saved');box.innerHTML='';if(!s.length){box.innerHTML='<small>none yet</small>';return}
+ s.forEach((l,i)=>{const b=document.createElement('button');b.textContent=l.n+' ('+fmt(l.A)+'–'+fmt(l.B)+')';b.onclick=()=>{A=l.A;B=l.B;loop=true;upd();v.currentTime=A;v.play()};const x=document.createElement('button');x.className='x';x.textContent='✕';x.onclick=()=>{s.splice(i,1);store.set('loops:'+name,s);showSaved()};box.append(b,x)})}
+$('save').onclick=()=>{if(A==null||B==null||!name)return;const s=store.get('loops:'+name)||[];s.push({n:$('nm').value.trim()||('Loop '+(s.length+1)),A,B});store.set('loops:'+name,s);$('nm').value='';showSaved()};
+let unlocked=false;addEventListener('touchend',()=>{if(unlocked)return;unlocked=true;try{const c=new (window.AudioContext||window.webkitAudioContext)();c.resume()}catch(e){}},{once:true});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
