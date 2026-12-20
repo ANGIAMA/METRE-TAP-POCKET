@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="LOOP">
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="loop.webmanifest">
+<title>TEST Smooth LOOP</title>
+<style>
+:root{--bg:#0b0d12;--card:#151922;--line:#2a3140;--ink:#eef1f6;--mut:#9aa3b5;--red:#e22d2d}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+#app{display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;gap:10px;align-items:center;padding:8px 12px}
+header h1{font-size:19px;margin:0;letter-spacing:.06em}header h1 b{color:var(--red)}
+#title{flex:1;min-width:0;font-size:14px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button,.btn{appearance:none;-webkit-appearance:none;border:1px solid var(--line);background:#1d2330;color:var(--ink);border-radius:11px;padding:8px 12px;font:600 15px/1.2 inherit;font-family:inherit;min-height:44px;min-width:44px;text-align:center;cursor:pointer;touch-action:manipulation}
+button:active{background:#2c3547}button.on{background:var(--red);border-color:var(--red);color:#fff}button:disabled{opacity:.4}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#stage{position:relative;background:#000;flex:1 1 44%;min-height:150px;display:flex;align-items:center;justify-content:center}
+video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
+#empty{position:absolute;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:20px;background:#000}
+#msg{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:#fff;color:#111;border-radius:10px;padding:8px 14px;font-weight:600;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92%;text-align:center}
+#msg.show{opacity:1}
+#pos{position:relative;height:26px;background:#10141c;touch-action:none;cursor:pointer;flex:none}
+#pos i{position:absolute;top:0;bottom:0}#rg{background:rgba(226,45,45,.45)}#hd{width:3px;background:#fff;margin-left:-1px}
+#panel{flex:1 1 40%;overflow:auto;-webkit-overflow-scrolling:touch;padding:8px 12px;display:flex;flex-direction:column;gap:9px}
+.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.lab{font-size:13px;color:var(--mut);min-width:54px}
+.row button{padding:6px 10px}.grow{flex:1}
+#now{font-size:17px;font-weight:700}
+.sec{display:flex;gap:6px;align-items:flex-start}.sec>button{flex:none;width:118px;font-size:13px;text-align:left;white-space:normal}
+.bars{display:flex;flex-wrap:wrap;gap:5px}.bars button{width:46px;padding:4px;font-variant-numeric:tabular-nums}
+.bars button.in{background:#6b1c1c;border-color:var(--red)}.bars button.cur{box-shadow:inset 0 0 0 2px #fff}
+#dock{display:flex;gap:7px;padding:8px 12px;border-top:1px solid var(--line);flex:none}
+#dock button{min-height:52px;font-size:16px}#play{flex:2}#lp{flex:1.4}
+.song{display:flex;gap:7px}.song button:first-child{flex:1;text-align:left;font-weight:500}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+body.full header,body.full #panel{display:none}
+@media (min-width:700px) and (orientation:portrait){#left{flex:none!important;height:calc(100vw*.5625 + 26px)}}
+@media (max-width:500px){.row button{padding:6px 7px;font-size:14px;min-width:40px}.lab{min-width:42px;font-size:12px}#lp{font-size:14px!important}}
+@media (min-width:900px) and (orientation:landscape){#main{flex-direction:row!important}#left{flex:1.75!important}#panel{flex:1;max-width:470px}}
+#main{flex:1;min-height:0;display:flex;flex-direction:column}#left{flex:1.2;min-height:0;display:flex;flex-direction:column}
+h2{font-size:15px;margin:4px 0 0}p{margin:0;color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<div id="app">
+<header><h1><b>●</b> LOOP</h1><div id="title">No video open</div><button id="songs">Songs</button><label class="btn" for="file" style="line-height:26px">Add MP4s</label><input type="file" id="file" multiple accept="video/mp4,video/quicktime,video/*,.mp4,.m4v,.mov"></header>
+<div id="main">
+ <div id="left">
+  <div id="stage"><video id="v" playsinline webkit-playsinline preload="auto"></video>
+   <div id="empty"><div style="font-size:18px;font-weight:700">Add your play-along videos</div><p>They stay in this app, so you only add them once.</p><label class="btn" for="file" style="background:var(--red);border-color:var(--red);line-height:30px">Add MP4s</label></div>
+   <div id="msg" role="status"></div></div>
+  <div id="pos"><i id="rg"></i><i id="hd"></i></div>
+ </div>
+ <div id="panel"></div>
+</div>
+<div id="dock"><button id="back" aria-label="Back one bar">◀</button><button id="play">▶ Play</button><button id="fwd" aria-label="On one bar">▶|</button><button id="lp">Loop off</button><button id="fs">Full</button></div>
+</div>
+<script>
+"use strict";
+const $=i=>document.getElementById(i),v=$('v'),el=(t,a={},...k)=>{const e=document.createElement(t);for(const x in a)x in e?e[x]=a[x]:e.setAttribute(x,a[x]);e.append(...k);return e};
+const ls={get(k,d){try{const x=JSON.parse(localStorage.getItem('loop2test:'+k));return x==null?d:x}catch(e){return d}},set(k,x){try{localStorage.setItem('loop2test:'+k,JSON.stringify(x))}catch(e){}}};
+let song=null,map=null,L={a:0,b:0,on:false},size=ls.get('size',2),speed=1,gap=ls.get('gap',0),view='songs',jumping=0,taps=null,url=null,first=0,last=0;
+const fmt=t=>{t=Math.max(0,t||0);const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1)};
+let mt;const say=t=>{$('msg').textContent=t;$('msg').classList.add('show');clearTimeout(mt);mt=setTimeout(()=>$('msg').classList.remove('show'),2600)};
+/* ---- songs kept inside the app ---- */
+let dbp;const db=()=>dbp||(dbp=new Promise((ok,no)=>{const r=indexedDB.open('loop2test',1);r.onupgradeneeded=()=>r.result.createObjectStore('s',{keyPath:'name'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
+const tx=async(m,f)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('s',m),q=f(t.objectStore('s'));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)})};
+let mem=[];                                           // if the device refuses storage, songs last until the app is closed
+async function names(){let k=[];try{k=await tx('readonly',s=>s.getAllKeys())}catch(e){}return [...new Set([...k,...mem.map(m=>m.name)])].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))}
+async function barsIn(f){                              // our videos carry their bars at the very end of the file
+ try{const n=Math.min(f.size,131072),b=new Uint8Array(await f.slice(f.size-n).arrayBuffer());const s=new TextDecoder('latin1').decode(b),i=s.lastIndexOf('OROHBARS');if(i<0)return null;return JSON.parse(new TextDecoder().decode(b.slice(i+8)))}catch(e){return null}}
+async function add(files){files=[...files];if(!files.length)return;let one;for(const f of files){say('Adding '+f.name);const m=await barsIn(f),r={name:f.name,blob:f,bars:m};try{r.blob=await f.arrayBuffer();await tx('readwrite',s=>s.put(r))}catch(e){r.blob=f;mem=mem.filter(x=>x.name!==f.name);mem.push(r)}one=one||f.name}
+ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+ if(files.length===1)open_(one);else{view='songs';draw();say(files.length+' videos added')}}
+async function open_(n){let r=mem.find(m=>m.name===n);if(!r)r=await tx('readonly',s=>s.get(n));if(!r)return say('That video is no longer here');
+ v.pause();if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(new Blob([r.blob],{type:'video/mp4'}));song=n;v.src=url;v.load();$('empty').style.display='none';$('title').textContent=n.replace(/\.(mp4|m4v|mov)$/i,'');
+ map=r.bars||ls.get('map:'+n,null);const p=ls.get('last:'+n,null);L=p?{a:p.a,b:p.b,on:false}:{a:0,b:0,on:false};first=p?p.f||0:0;last=p?p.l||0:0;speed=1;view='loop';taps=null;draw();ls.set('song',n)}
+async function drop(n){if(!confirm('Remove "'+n+'" from LOOP? Your original file is not touched.'))return;mem=mem.filter(m=>m.name!==n);try{await tx('readwrite',s=>s.delete(n))}catch(e){}if(song===n){song=null;v.removeAttribute('src');v.load();$('empty').style.display='';$('title').textContent='No video open'}draw()}
+/* ---- bars ---- */
+const nb=()=>map?map.t.length-1:0,barAt=t=>{const T=map.t;let i=0;while(i<T.length-2&&t>=T[i+1]-.02)i++;return i};
+const num=i=>(map.first||1)+i;
+function setBars(f,l,go=true){first=Math.max(0,Math.min(nb()-1,f));last=Math.max(first,Math.min(nb()-1,l));L={a:map.t[first],b:map.t[last+1],on:true};keep();paint();if(go){seek(L.a);start()}}
+function setTime(a,b){const d=v.duration||0;a=Math.max(0,a);b=Math.min(d||b,b);if(b-a<.25)b=a+.25;L={a,b,on:true};keep();paint()}
+const keep=()=>song&&ls.set('last:'+song,{a:L.a,b:L.b,f:first,l:last});
+const ready=()=>L.b>L.a+.1;
+/* ---- the loop itself: one jump at a time, and it waits for the jump to land ---- */
+let want=0,tries=0;
+function seek(t){want=t;tries=0;jumping=performance.now();try{v.currentTime=t}catch(e){}}
+v.addEventListener('seeked',()=>{jumping=0;tries=0});
+// if a jump ever sticks, ask again; if it sticks twice, reopen the video at the same place and carry on
+function rescue(){const play=!v.paused||hold;jumping=performance.now();tries++;if(tries<2){v.pause();try{v.currentTime=want+.03}catch(e){}if(play)v.play().catch(()=>{})}
+ else{tries=0;v.addEventListener('loadedmetadata',()=>{v.playbackRate=speed;try{v.currentTime=want}catch(e){}if(play)v.play().catch(()=>say('Tap Play'))},{once:true});v.src=url;v.load()}}
+let hold=0;
+function watch(){if(eng&&engWatch())return;if(jumping&&v.seeking&&performance.now()-jumping>1300)return rescue();if(!L.on||v.paused||hold||!ready())return;if(jumping&&performance.now()-jumping<900)return;jumping=0;
+ if(v.currentTime>=L.b-.02||v.ended){if(gap>0){hold=1;v.pause();seek(L.a);setTimeout(()=>{hold=0;start()},gap*1000)}else seek(L.a)}}
+v.addEventListener('timeupdate',watch);v.addEventListener('ended',()=>{if(!eng&&L.on&&ready()){seek(L.a);start()}});setInterval(watch,20);
+async function start(){if(!song)return say('Add a video first');v.playbackRate=speed;v.preservesPitch=true;v.webkitPreservesPitch=true;try{await v.play()}catch(e){if(e.name!=='AbortError')say('Tap Play once more')}try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}}
+function toggle(){if(!song)return say('Add a video first');if(hold){hold=0;v.pause();return paint()}if(v.paused){if(L.on&&ready()&&(v.currentTime<L.a-.05||v.currentTime>=L.b-.05))seek(L.a);start()}else v.pause()}
+function loopBtn(){if(!song)return say('Add a video first');if(L.on){L.on=false;paint();return say('Loop off: playing on')}
+ if(!ready()){if(map){const b=barAt(v.currentTime);const s=pick(b);return setBars(s[0],s[1])}setTime(v.currentTime-4,Math.max(v.currentTime,4));seek(L.a);start();return say('Looping the last 4 seconds')}
+ L.on=true;paint();seek(L.a);start()}
+function secOf(b){const S=map.s||[[0,'All']];let i=0;while(i<S.length-1&&b>=S[i+1][0])i++;return[S[i][0],(S[i+1]?S[i+1][0]:nb())-1]}
+const pick=b=>size==='sec'?secOf(b):[b,b+size-1];
+function step(d){if(!song)return;if(map){if(L.on){const n=last-first+1;setBars(first+d*n,first+d*n+n-1)}else{const b=barAt(v.currentTime),t=d<0&&v.currentTime-map.t[b]>.6?b:Math.max(0,Math.min(nb()-1,b+d));seek(map.t[t])}}else seek(Math.max(0,v.currentTime+d*5));paint()}
+function setSpeed(p){speed=p;v.playbackRate=p;v.preservesPitch=true;v.webkitPreservesPitch=true;draw()}
+v.onplay=v.onpause=()=>paint();v.onloadedmetadata=()=>{v.playbackRate=speed;paint()};v.onerror=()=>{if(song)say('This video will not open here')};
+/* ---- tapping a bar map for a video that has none ---- */
+function tap(){if(!taps)return;taps.push(v.currentTime);say(taps.length+(taps.length>1?' bars tapped':' tap: keep tapping every beat 1'));}
+function tapDone(){const p=(taps||[]).filter((t,i,a)=>!i||t-a[i-1]>.2);taps=null;if(p.length<3){draw();return say('Tap at least three beat 1s')}
+ const n=p.length-1,g=(p[n]-p[0])/n,T=[p[0]];for(let i=1;i<=n;i++)T.push(p[i]);while(T[T.length-1]+g<(v.duration||0))T.push(T[T.length-1]+g);map={t:T.map(x=>+x.toFixed(3)),s:[[0,'All bars']]};ls.set('map:'+song,map);draw();say('Bars made: tap one to loop it')}
+/* ---- screen ---- */
+async function draw(){const P=$('panel');P.textContent='';
+ if(view==='songs'){const N=await names();P.textContent='';P.append(el('h2',{textContent:'Songs in this app'}));if(!N.length)P.append(el('p',{textContent:'None yet. Press Add MP4s. On the iPad choose Browse, then Dropbox, iCloud Drive or Downloads. You can pick several at once.'}));
+  for(const n of N)P.append(el('div',{className:'song'},el('button',{textContent:n.replace(/\.(mp4|m4v|mov)$/i,''),onclick:()=>open_(n)}),el('button',{textContent:'✕',ariaLabel:'Remove '+n,onclick:()=>drop(n)})));return}
+ if(!song)return;
+ P.append(el('div',{className:'row'},el('div',{id:'now',className:'grow'})));
+ const sp=el('div',{className:'row'},el('span',{className:'lab',textContent:'Speed'}));for(const p of[.5,.6,.7,.8,.9,1])sp.append(el('button',{textContent:Math.round(p*100)+'%',className:speed===p?'on':'',onclick:()=>setSpeed(p)}));P.append(sp);
+ const gp=el('div',{className:'row'},el('span',{className:'lab',textContent:'Breath'}));for(const g of[0,1,2,3])gp.append(el('button',{textContent:g?g+' s':'None',className:gap===g?'on':'',onclick:()=>{gap=g;ls.set('gap',g);draw()}}));P.append(gp);
+ if(map){
+  const sz=el('div',{className:'row'},el('span',{className:'lab',textContent:'Loop size'}));for(const n of[1,2,4,8,12,'sec'])sz.append(el('button',{textContent:n==='sec'?'Section':n+(n===1?' bar':''),className:size===n?'on':'',onclick:()=>{size=n;ls.set('size',n);if(L.on){const s=pick(first);setBars(s[0],s[1],false);if(v.currentTime>=L.b)seek(L.a)}draw()}}));P.append(sz);
+  P.append(el('div',{className:'row'},el('span',{className:'lab',textContent:'Nudge'}),el('button',{textContent:'Start −',onclick:()=>setBars(first-1,last)}),el('button',{textContent:'Start +',onclick:()=>setBars(Math.min(last,first+1),last)}),el('button',{textContent:'End −',onclick:()=>setBars(first,last-1,false)}),el('button',{textContent:'End +',onclick:()=>setBars(first,last+1,false)})));
+  P.append(el('p',{textContent:'Tap a bar to loop from there.'}));
+  const S=map.s||[[0,'All bars']];S.forEach((s,i)=>{const e=(S[i+1]?S[i+1][0]:nb())-1,B=el('div',{className:'bars'});for(let b=s[0];b<=e;b++)B.append(el('button',{textContent:num(b),id:'b'+b,onclick:()=>{const p=pick(b);setBars(p[0],p[1])}}));P.append(el('div',{className:'sec'},el('button',{textContent:s[1],onclick:()=>setBars(s[0],e)}),B))});
+ }else{
+  P.append(el('div',{className:'row'},el('button',{className:'grow',textContent:'Start here',onclick:()=>{const t=v.currentTime;setTime(t,L.b>t+.3?L.b:t+4)}}),el('button',{className:'grow',textContent:'End here',onclick:()=>{const t=v.currentTime;setTime(L.a<t-.2?L.a:t-4,t);seek(L.a);start()}})));
+  for(const[k,n]of[['a','Start'],['b','End']])P.append(el('div',{className:'row'},el('span',{className:'lab',textContent:n}),...[-.5,-.1,.1,.5].map(d=>el('button',{className:'grow',textContent:(d>0?'+':'−')+Math.abs(d),onclick:()=>{k==='a'?setTime(L.a+d,L.b):setTime(L.a,L.b+d);if(k==='a')seek(L.a)}}))));
+  P.append(el('p',{textContent:'This video has no bar map. Tap one in: play it, and tap on every beat 1.'}));
+  P.append(taps?el('div',{className:'row'},el('button',{className:'on grow',style:'min-height:80px;font-size:20px',textContent:'TAP beat 1',onpointerdown:e=>{e.preventDefault();tap()}}),el('button',{textContent:'Done',onclick:tapDone})):el('button',{textContent:'Make a bar map by tapping',onclick:()=>{taps=[];L.on=false;draw();start()}}));
+ }
+ if(map&&ls.get('map:'+song,null))P.append(el('button',{textContent:'Tap the bars again',onclick:()=>{map=null;ls.set('map:'+song,null);L.on=false;draw()}}));
+ paint()}
+let lit=-1;
+function paint(){$('play').textContent=v.paused&&!hold?'▶ Play':'❚❚ Pause';$('lp').textContent=L.on?'Loop ON':'Loop off';$('lp').classList.toggle('on',L.on);$('songs').classList.toggle('on',view==='songs');const n=$('now');
+ if(n)n.textContent=L.on?(map?(first===last?'Looping bar '+num(first):'Looping bars '+num(first)+' to '+num(last)):'Looping '+fmt(L.a)+' to '+fmt(L.b)):'Loop off';
+ const d=v.duration||0;$('rg').style.cssText=d&&ready()?`left:${L.a/d*100}%;width:${(L.b-L.a)/d*100}%;opacity:${L.on?1:.35}`:'display:none';
+ document.querySelectorAll('.bars button').forEach(b=>{const i=+b.id.slice(1);b.classList.toggle('in',L.on&&i>=first&&i<=last)})}
+(function frame(){const d=v.duration||0;if(d)$('hd').style.left=v.currentTime/d*100+'%';if(map&&view==='loop'){const b=v.currentTime<map.t[0]-.05?-1:barAt(v.currentTime);if(b!==lit){const o=$('b'+lit),w=$('b'+b);o&&o.classList.remove('cur');w&&w.classList.add('cur');lit=b}}watch();requestAnimationFrame(frame)})();
+/* ---- controls ---- */
+$('file').onchange=e=>{const f=[...e.target.files];e.target.value='';add(f)};
+$('songs').onclick=()=>{view=view==='songs'&&song?'loop':'songs';draw().then(paint)};$('play').onclick=toggle;$('lp').onclick=loopBtn;$('back').onclick=()=>step(-1);$('fwd').onclick=()=>step(1);v.onclick=toggle;
+$('fs').onclick=()=>{const on=document.body.classList.toggle('full');$('fs').textContent=on?'Exit':'Full';const r=document.documentElement;try{if(on)(r.requestFullscreen||r.webkitRequestFullscreen||(()=>{})).call(r);else if(document.fullscreenElement||document.webkitFullscreenElement)(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}};
+for(const e of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(e,()=>{if(!(document.fullscreenElement||document.webkitFullscreenElement)){document.body.classList.remove('full');$('fs').textContent='Full'}});
+$('pos').addEventListener('pointerdown',e=>{const go=x=>{const r=$('pos').getBoundingClientRect(),d=v.duration||0;if(!d)return;const t=Math.max(0,Math.min(d-.05,(x-r.left)/r.width*d));if(L.on&&(t<L.a||t>=L.b)){L.on=false;say('Loop off');paint()}v.currentTime=t};go(e.clientX);const m=q=>go(q.clientX),u=()=>{removeEventListener('pointermove',m);removeEventListener('pointerup',u);removeEventListener('pointercancel',u)};addEventListener('pointermove',m);addEventListener('pointerup',u);addEventListener('pointercancel',u)});
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase(),f={' ':toggle,l:loopBtn,arrowleft:()=>step(-1),arrowright:()=>step(1),pageup:()=>step(-1),pagedown:()=>step(1),f:()=>$('fs').click(),'-':()=>setSpeed(Math.max(.5,+(speed-.1).toFixed(1))),'=':()=>setSpeed(Math.min(1,+(speed+.1).toFixed(1))),'+':()=>setSpeed(Math.min(1,+(speed+.1).toFixed(1))),t:tap}[k];if(f){e.preventDefault();document.activeElement&&document.activeElement.blur&&document.activeElement.blur();f()}});
+for(const e of['dragover','drop'])addEventListener(e,q=>{q.preventDefault();if(e==='drop'&&q.dataTransfer.files.length)add(q.dataTransfer.files)});
+if(false&&'serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+(async()=>{const n=ls.get('song',null),N=await names();if(n&&N.includes(n))await open_(n);else if(N.length){$('empty').style.display='none'}draw()})();
+/* ---- SMOOTH LOOP (test): the sound loops itself, sample-exact; the picture follows ---- */
+var smooth=ls.get('smooth',true),AC=null,buf=null,bufFor=null,eng=null;
+const actx=()=>{if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C()}if(AC&&AC.state!=='running')AC.resume().catch(()=>{});return AC};
+async function decodeSong(r){buf=null;bufFor=r.name;if(!smooth)return;const c=actx();if(!c)return;
+ try{const ab=r.blob instanceof ArrayBuffer?r.blob.slice(0):await r.blob.arrayBuffer();const b=await new Promise((ok,no)=>{const p=c.decodeAudioData(ab,ok,no);p&&p.then&&p.then(ok,no)});if(bufFor===r.name){buf=b;say('Smooth loop ready')}}catch(e){say('Smooth loop not available for this video')}}
+// time-stretch that keeps the pitch (WSOLA), used below 100% speed
+function stretch(ch,r){const W=2048,Hs=1024,Ha=Hs*r,S=512,N=ch[0].length,M=Math.floor(N/r),out=ch.map(()=>new Float32Array(M+W)),win=new Float32Array(W);for(let i=0;i<W;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/W);
+ const mono=new Float32Array(Math.ceil(N/4));for(let i=0;i<mono.length;i++){let s=0;for(const c of ch)s+=c[i*4]||0;mono[i]=s};
+ let prev=0;for(let k=0;k*Hs<M;k++){const nom=Math.round(k*Ha);let best=nom;if(k>0){const tgt=(prev+Hs)>>2;let bv=-1e30;for(let d=-S;d<=S;d+=4){const p=nom+d;if(p<0||p+W>=N)continue;const q=p>>2;let s=0;for(let j=0;j<256;j++)s+=mono[q+j]*mono[tgt+j];if(s>bv){bv=s;best=p}}}
+  best=Math.max(0,Math.min(N-W-1,best));prev=best;const o=k*Hs;for(let c=0;c<ch.length;c++){const x=ch[c],y=out[c];for(let i=0;i<W;i++)y[o+i]+=x[best+i]*win[i]}}
+ return out.map(y=>y.subarray(0,M))}
+function segment(a,b,r,g){const sr=buf.sampleRate,A=Math.round(a*sr),B=Math.min(buf.length,Math.round(b*sr)),X=Math.round(.01*sr),C=buf.numberOfChannels;
+ let ch=[];for(let c=0;c<C;c++){const d=buf.getChannelData(c),s=new Float32Array(B-A);s.set(d.subarray(A,B));
+  if(!g&&A>=X){for(let i=0;i<X;i++){const w=i/X,k=s.length-X+i;s[k]=s[k]*(1-w)+d[A-X+i]*w}}       // the end flows into what comes just before the start, so the join is the real music
+  else{for(let i=0;i<X;i++){const w=i/X;s[i]*=w;s[s.length-1-i]*=w}}ch.push(s)}
+ if(r<.999)ch=stretch(ch,r);const n=ch[0].length,G=Math.round(g*sr),o=AC.createBuffer(C,n+G,sr);ch.forEach((x,c)=>o.copyToChannel?o.copyToChannel(x,c):o.getChannelData(c).set(x));return o}
+function stopEng(){if(eng){try{eng.src.stop()}catch(e){}eng=null}v.muted=false;v.playbackRate=speed;hand=0;if(v2){v2.pause();v2.style.visibility='hidden'}}
+function runEng(){const c=actx();if(!c||!buf)return false;const key=[L.a,L.b,speed,gap].join();if(eng&&eng.key===key)return true;
+ const pos=eng?eng.pos():(v.currentTime>=L.a&&v.currentTime<L.b?v.currentTime:L.a);stopEng();
+ const seg=segment(L.a,L.b,speed,gap),src=c.createBufferSource();src.buffer=seg;src.loop=true;src.connect(c.destination);
+ const off=(pos-L.a)/speed,t=c.currentTime+.05;src.start(t,off);v.muted=true;
+ eng={src,key,a:L.a,len:(L.b-L.a),D:seg.duration,t0:t-off,pos(){const p=((AC.currentTime-this.t0)%this.D+this.D)%this.D*speed;return this.a+Math.min(p,this.len)},gapNow(){return((AC.currentTime-this.t0)%this.D+this.D)%this.D*speed>=this.len}};
+ if(v.paused)v.play().catch(()=>{});lastP=pos;standby();return true}
+var vseeks=0,lat=.15,sk0=0,v2=null,v2ok=false,hand=0,lastP=0;
+v.addEventListener('seeking',()=>{sk0=performance.now()});v.addEventListener('seeked',()=>{if(sk0)lat=Math.min(.6,lat*.6+(performance.now()-sk0)/1000*.4);sk0=0});
+// a second copy of the video waits, already on the loop's first bar, so the picture can come back instantly
+function standby(){if(!v2){v2=el('video',{muted:true,playsInline:true,preload:'auto'});v2.setAttribute('playsinline','');v2.style.cssText='position:absolute;inset:0;visibility:hidden;pointer-events:none';$('stage').insertBefore(v2,$('empty'));v2.addEventListener('seeked',()=>{v2ok=Math.abs(v2.currentTime-want2)<.06})}
+ if(v2.src!==url){v2.src=url;v2ok=false}if(eng){want2=eng.a;v2.pause();v2.style.visibility='hidden';v2ok=false;try{v2.currentTime=eng.a}catch(e){}}}
+var want2=0;
+function follow(){if(!eng)return;const t=eng.pos();
+ if(eng.gapNow()){if(!v.paused)v.pause();if(Math.abs(v.currentTime-eng.a)>.05&&!v.seeking)v.currentTime=eng.a;lastP=t;return}
+ const wrapped=t<lastP-(eng.len*.5);lastP=t;
+ if(wrapped&&!gap){if(v2ok){v2.playbackRate=speed;v2.play().catch(()=>{});v2.style.visibility='visible';hand=performance.now()}try{v.currentTime=Math.min(eng.a+eng.len-.05,t+lat*speed)}catch(e){}vseeks++;return}
+ if(hand){const done=!v.seeking&&Math.abs(v.currentTime-t)<.08;if(done||performance.now()-hand>2000){hand=0;standby()}else{if(v.paused)v.play().catch(()=>{});return}}
+ if(v.paused)v.play().catch(()=>{});const d=v.currentTime-t;
+ if(Math.abs(d)>.2){if(!v.seeking){v.currentTime=t+lat*speed;vseeks++}}else v.playbackRate=speed*(1-Math.max(-.1,Math.min(.1,d*.8)))}
+const want_=()=>smooth&&buf&&L.on&&ready();
+// hook the existing controls
+const _open=open_;open_=async function(n){stopEng();await _open(n);let r=mem.find(m=>m.name===n);if(!r)r=await tx('readonly',s=>s.get(n));if(r)decodeSong(r)};
+const _start=start;start=async function(){actx();if(want_()){if(runEng())return paint()}stopEng();return _start()};
+const _toggle=toggle;toggle=function(){if(eng){stopEng();v.pause();return paint()}return _toggle()};
+function engWatch(){if(!want_()){stopEng();return false}if(eng.key!==[L.a,L.b,speed,gap].join())runEng();follow();return true}
+const _paint=paint;paint=function(){_paint();if(eng)$('play').textContent='❚❚ Pause'};
+const _loopBtn=loopBtn;loopBtn=function(){if(eng){const t=eng.pos();stopEng();L.on=false;v.currentTime=t;v.play();paint();return say('Loop off: playing on')}return _loopBtn()};
+const _setSpeed=setSpeed;setSpeed=function(p){_setSpeed(p);if(eng)runEng()};
+const _draw=draw;draw=async function(){await _draw();if(view!=='loop'||!song)return;const P=$('panel'),row=el('div',{className:'row'},el('span',{className:'lab',textContent:'Smooth'}));
+ for(const[o,t]of[[true,'On'],[false,'Off']])row.append(el('button',{textContent:t,className:smooth===o?'on':'',onclick:()=>{smooth=o;ls.set('smooth',o);if(!o)stopEng();else if(!buf&&song)open_(song);draw()}}));P.insertBefore(row,P.children[1]||null)};
+$('play').onclick=()=>toggle();$('lp').onclick=()=>loopBtn();v.onclick=()=>toggle();
+window.__eng=()=>eng;window.__vseeks=()=>vseeks;
+
+</script>
+</body>
+</html>
