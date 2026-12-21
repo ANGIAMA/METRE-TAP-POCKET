@@ -96,9 +96,9 @@ v.addEventListener('seeked',()=>{jumping=0;tries=0});
 function rescue(){const play=!v.paused||hold;jumping=performance.now();tries++;if(tries<2){v.pause();try{v.currentTime=want+.03}catch(e){}if(play)v.play().catch(()=>{})}
  else{tries=0;v.addEventListener('loadedmetadata',()=>{v.playbackRate=speed;try{v.currentTime=want}catch(e){}if(play)v.play().catch(()=>say('Tap Play'))},{once:true});v.src=url;v.load()}}
 let hold=0;
-function watch(){if(jumping&&v.seeking&&performance.now()-jumping>1300)return rescue();if(!L.on||v.paused||hold||!ready())return;if(jumping&&performance.now()-jumping<900)return;jumping=0;
+function watch(){if(eng&&engWatch())return;if(jumping&&v.seeking&&performance.now()-jumping>1300)return rescue();if(!L.on||v.paused||hold||!ready())return;if(jumping&&performance.now()-jumping<900)return;jumping=0;
  if(v.currentTime>=L.b-.02||v.ended){if(gap>0){hold=1;v.pause();seek(L.a);setTimeout(()=>{hold=0;start()},gap*1000)}else seek(L.a)}}
-v.addEventListener('timeupdate',watch);v.addEventListener('ended',()=>{if(L.on&&ready()){seek(L.a);start()}});setInterval(watch,20);
+v.addEventListener('timeupdate',watch);v.addEventListener('ended',()=>{if(!eng&&L.on&&ready()){seek(L.a);start()}});setInterval(watch,20);
 async function start(){if(!song)return say('Add a video first');v.playbackRate=speed;v.preservesPitch=true;v.webkitPreservesPitch=true;try{await v.play()}catch(e){if(e.name!=='AbortError')say('Tap Play once more')}try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}}
 function toggle(){if(!song)return say('Add a video first');if(hold){hold=0;v.pause();return paint()}if(v.paused){if(L.on&&ready()&&(v.currentTime<L.a-.05||v.currentTime>=L.b-.05))seek(L.a);start()}else v.pause()}
 function loopBtn(){if(!song)return say('Add a video first');if(L.on){L.on=false;paint();return say('Loop off: playing on')}
@@ -150,6 +150,56 @@ addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=
 for(const e of['dragover','drop'])addEventListener(e,q=>{q.preventDefault();if(e==='drop'&&q.dataTransfer.files.length)add(q.dataTransfer.files)});
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 (async()=>{const n=ls.get('song',null),N=await names();if(n&&N.includes(n))await open_(n);else if(N.length){$('empty').style.display='none'}draw()})();
+/* ---- SMOOTH LOOP: the sound loops itself, sample-exact; the picture follows ---- */
+var smooth=ls.get('smooth',true),AC=null,buf=null,bufFor=null,eng=null;
+const actx=()=>{if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C()}if(AC&&AC.state!=='running')AC.resume().catch(()=>{});return AC};
+async function decodeSong(r){buf=null;bufFor=r.name;if(!smooth)return;const c=actx();if(!c)return;
+ try{const ab=r.blob instanceof ArrayBuffer?r.blob.slice(0):await r.blob.arrayBuffer();const b=await new Promise((ok,no)=>{const p=c.decodeAudioData(ab,ok,no);p&&p.then&&p.then(ok,no)});if(bufFor===r.name){buf=b;say('Smooth loop ready')}}catch(e){say('Smooth loop not available for this video')}}
+// time-stretch that keeps the pitch (WSOLA), used below 100% speed
+function stretch(ch,r){const W=2048,Hs=1024,Ha=Hs*r,S=512,N=ch[0].length,M=Math.floor(N/r),out=ch.map(()=>new Float32Array(M+W)),win=new Float32Array(W);for(let i=0;i<W;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/W);
+ const mono=new Float32Array(Math.ceil(N/4));for(let i=0;i<mono.length;i++){let s=0;for(const c of ch)s+=c[i*4]||0;mono[i]=s};
+ let prev=0;for(let k=0;k*Hs<M;k++){const nom=Math.round(k*Ha);let best=nom;if(k>0){const tgt=(prev+Hs)>>2;let bv=-1e30;for(let d=-S;d<=S;d+=4){const p=nom+d;if(p<0||p+W>=N)continue;const q=p>>2;let s=0;for(let j=0;j<256;j++)s+=mono[q+j]*mono[tgt+j];if(s>bv){bv=s;best=p}}}
+  best=Math.max(0,Math.min(N-W-1,best));prev=best;const o=k*Hs;for(let c=0;c<ch.length;c++){const x=ch[c],y=out[c];for(let i=0;i<W;i++)y[o+i]+=x[best+i]*win[i]}}
+ return out.map(y=>y.subarray(0,M))}
+function segment(a,b,r,g){const sr=buf.sampleRate,A=Math.round(a*sr),B=Math.min(buf.length,Math.round(b*sr)),X=Math.round(.01*sr),C=buf.numberOfChannels;
+ let ch=[];for(let c=0;c<C;c++){const d=buf.getChannelData(c),s=new Float32Array(B-A);s.set(d.subarray(A,B));
+  if(!g&&A>=X){for(let i=0;i<X;i++){const w=i/X,k=s.length-X+i;s[k]=s[k]*(1-w)+d[A-X+i]*w}}       // the end flows into what comes just before the start, so the join is the real music
+  else{for(let i=0;i<X;i++){const w=i/X;s[i]*=w;s[s.length-1-i]*=w}}ch.push(s)}
+ if(r<.999)ch=stretch(ch,r);const n=ch[0].length,G=Math.round(g*sr),o=AC.createBuffer(C,n+G,sr);ch.forEach((x,c)=>o.copyToChannel?o.copyToChannel(x,c):o.getChannelData(c).set(x));return o}
+function stopEng(){if(eng){try{eng.src.stop()}catch(e){}eng=null}v.muted=false;v.playbackRate=speed;hand=0;if(v2){v2.pause();v2.style.visibility='hidden'}}
+function runEng(){const c=actx();if(!c||!buf)return false;const key=[L.a,L.b,speed,gap].join();if(eng&&eng.key===key)return true;
+ const pos=eng?eng.pos():(v.currentTime>=L.a&&v.currentTime<L.b?v.currentTime:L.a);stopEng();
+ const seg=segment(L.a,L.b,speed,gap),src=c.createBufferSource();src.buffer=seg;src.loop=true;src.connect(c.destination);
+ const off=(pos-L.a)/speed,t=c.currentTime+.05;src.start(t,off);v.muted=true;
+ eng={src,key,a:L.a,len:(L.b-L.a),D:seg.duration,t0:t-off,pos(){const p=((AC.currentTime-this.t0)%this.D+this.D)%this.D*speed;return this.a+Math.min(p,this.len)},gapNow(){return((AC.currentTime-this.t0)%this.D+this.D)%this.D*speed>=this.len}};
+ if(v.paused)v.play().catch(()=>{});lastP=pos;standby();return true}
+var vseeks=0,lat=.15,sk0=0,v2=null,v2ok=false,hand=0,lastP=0;
+v.addEventListener('seeking',()=>{sk0=performance.now()});v.addEventListener('seeked',()=>{if(sk0)lat=Math.min(.6,lat*.6+(performance.now()-sk0)/1000*.4);sk0=0});
+// a second copy of the video waits, already on the loop's first bar, so the picture can come back instantly
+function standby(){if(!v2){v2=el('video',{muted:true,playsInline:true,preload:'auto'});v2.setAttribute('playsinline','');v2.style.cssText='position:absolute;inset:0;visibility:hidden;pointer-events:none';$('stage').insertBefore(v2,$('empty'));v2.addEventListener('seeked',()=>{v2ok=Math.abs(v2.currentTime-want2)<.06})}
+ if(v2.src!==url){v2.src=url;v2ok=false}if(eng){want2=eng.a;v2.pause();v2.style.visibility='hidden';v2ok=false;try{v2.currentTime=eng.a}catch(e){}}}
+var want2=0;
+function follow(){if(!eng)return;const t=eng.pos();
+ if(eng.gapNow()){if(!v.paused)v.pause();if(Math.abs(v.currentTime-eng.a)>.05&&!v.seeking)v.currentTime=eng.a;lastP=t;return}
+ const wrapped=t<lastP-(eng.len*.5);lastP=t;
+ if(wrapped&&!gap){if(v2ok){v2.playbackRate=speed;v2.play().catch(()=>{});v2.style.visibility='visible';hand=performance.now()}try{v.currentTime=Math.min(eng.a+eng.len-.05,t+lat*speed)}catch(e){}vseeks++;return}
+ if(hand){const done=!v.seeking&&Math.abs(v.currentTime-t)<.08;if(done||performance.now()-hand>2000){hand=0;standby()}else{if(v.paused)v.play().catch(()=>{});return}}
+ if(v.paused)v.play().catch(()=>{});const d=v.currentTime-t;
+ if(Math.abs(d)>.2){if(!v.seeking){v.currentTime=t+lat*speed;vseeks++}}else v.playbackRate=speed*(1-Math.max(-.1,Math.min(.1,d*.8)))}
+const want_=()=>smooth&&buf&&L.on&&ready();
+// hook the existing controls
+const _open=open_;open_=async function(n){stopEng();await _open(n);let r=mem.find(m=>m.name===n);if(!r)r=await tx('readonly',s=>s.get(n));if(r)decodeSong(r)};
+const _start=start;start=async function(){actx();if(want_()){if(runEng())return paint()}stopEng();return _start()};
+const _toggle=toggle;toggle=function(){if(eng){stopEng();v.pause();return paint()}return _toggle()};
+function engWatch(){if(!want_()){stopEng();return false}if(eng.key!==[L.a,L.b,speed,gap].join())runEng();follow();return true}
+const _paint=paint;paint=function(){_paint();if(eng)$('play').textContent='❚❚ Pause'};
+const _loopBtn=loopBtn;loopBtn=function(){if(eng){const t=eng.pos();stopEng();L.on=false;v.currentTime=t;v.play();paint();return say('Loop off: playing on')}return _loopBtn()};
+const _setSpeed=setSpeed;setSpeed=function(p){_setSpeed(p);if(eng)runEng()};
+const _draw=draw;draw=async function(){await _draw();if(view!=='loop'||!song)return;const P=$('panel'),row=el('div',{className:'row'},el('span',{className:'lab',textContent:'Smooth'}));
+ for(const[o,t]of[[true,'On'],[false,'Off']])row.append(el('button',{textContent:t,className:smooth===o?'on':'',onclick:()=>{smooth=o;ls.set('smooth',o);if(!o)stopEng();else if(!buf&&song)open_(song);draw()}}));P.insertBefore(row,P.children[1]||null)};
+$('play').onclick=()=>toggle();$('lp').onclick=()=>loopBtn();v.onclick=()=>toggle();
+window.__eng=()=>eng;window.__vseeks=()=>vseeks;
+
 </script>
 </body>
 </html>
