@@ -153,8 +153,8 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.s
 /* ---- SMOOTH LOOP: the sound loops itself, sample-exact; the picture follows ---- */
 var smooth=ls.get('smooth',true),AC=null,buf=null,bufFor=null,eng=null;
 const actx=()=>{if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C()}if(AC&&AC.state!=='running')AC.resume().catch(()=>{});return AC};
-async function decodeSong(r){buf=null;bufFor=r.name;if(!smooth)return;const c=actx();if(!c)return;
- try{const ab=r.blob instanceof ArrayBuffer?r.blob.slice(0):await r.blob.arrayBuffer();const b=await new Promise((ok,no)=>{const p=c.decodeAudioData(ab,ok,no);p&&p.then&&p.then(ok,no)});if(bufFor===r.name){buf=b;say('Smooth loop ready')}}catch(e){say('Smooth loop not available for this video')}}
+async function decodeSong(r,force){buf=null;bufFor=r.name;if(!smooth&&!force)return;const c=actx();if(!c)return;
+ try{const ab=r.blob instanceof ArrayBuffer?r.blob.slice(0):await r.blob.arrayBuffer();const b=await new Promise((ok,no)=>{const p=c.decodeAudioData(ab,ok,no);p&&p.then&&p.then(ok,no)});if(bufFor===r.name){buf=b;if(!force)say('Smooth loop ready')}}catch(e){if(!force)say('Smooth loop not available for this video')}}
 // time-stretch that keeps the pitch (WSOLA), used below 100% speed
 function stretch(ch,r){const W=2048,Hs=1024,Ha=Hs*r,S=512,N=ch[0].length,M=Math.floor(N/r),out=ch.map(()=>new Float32Array(M+W)),win=new Float32Array(W);for(let i=0;i<W;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/W);
  const mono=new Float32Array(Math.ceil(N/4));for(let i=0;i<mono.length;i++){let s=0;for(const c of ch)s+=c[i*4]||0;mono[i]=s};
@@ -188,7 +188,7 @@ function follow(){if(!eng)return;const t=eng.pos();
  if(Math.abs(d)>.2){if(!v.seeking){v.currentTime=t+lat*speed;vseeks++}}else v.playbackRate=speed*(1-Math.max(-.1,Math.min(.1,d*.8)))}
 const want_=()=>smooth&&buf&&L.on&&ready();
 // hook the existing controls
-const _open=open_;open_=async function(n){stopEng();await _open(n);let r=mem.find(m=>m.name===n);if(!r)r=await tx('readonly',s=>s.get(n));if(r)decodeSong(r)};
+const _open=open_;open_=async function(n){stopEng();await _open(n);let r=mem.find(m=>m.name===n);if(!r)r=await tx('readonly',s=>s.get(n));if(r)decoding=decodeSong(r)};
 const _start=start;start=async function(){actx();if(want_()){if(runEng())return paint()}stopEng();return _start()};
 const _toggle=toggle;toggle=function(){if(eng){stopEng();v.pause();return paint()}return _toggle()};
 function engWatch(){if(!want_()){stopEng();return false}if(eng.key!==[L.a,L.b,speed,gap].join())runEng();follow();return true}
@@ -196,8 +196,39 @@ const _paint=paint;paint=function(){_paint();if(eng)$('play').textContent='❚�
 const _loopBtn=loopBtn;loopBtn=function(){if(eng){const t=eng.pos();stopEng();L.on=false;v.currentTime=t;v.play();paint();return say('Loop off: playing on')}return _loopBtn()};
 const _setSpeed=setSpeed;setSpeed=function(p){_setSpeed(p);if(eng)runEng()};
 const _draw=draw;draw=async function(){await _draw();if(view!=='loop'||!song)return;const P=$('panel'),row=el('div',{className:'row'},el('span',{className:'lab',textContent:'Smooth'}));
- for(const[o,t]of[[true,'On'],[false,'Off']])row.append(el('button',{textContent:t,className:smooth===o?'on':'',onclick:()=>{smooth=o;ls.set('smooth',o);if(!o)stopEng();else if(!buf&&song)open_(song);draw()}}));P.insertBefore(row,P.children[1]||null)};
+ for(const[o,t]of[[true,'On'],[false,'Off']])row.append(el('button',{textContent:t,className:smooth===o?'on':'',onclick:()=>{smooth=o;ls.set('smooth',o);if(!o)stopEng();else if(!buf&&song)open_(song);draw()}}));P.insertBefore(row,P.children[1]||null);P.insertBefore(exportRow(),P.children[4]||null);paint()};
 $('play').onclick=()=>toggle();$('lp').onclick=()=>loopBtn();v.onclick=()=>toggle();
+/* ---- EXPORT AUDIO: the loop as a WAV, just as it is heard (speed, breath, smooth join), repeated as many times as chosen ---- */
+var decoding=null,xTimes=ls.get('times',4),xReady=null,xBusy=false;const XMAX=15*60;
+const xKey=()=>[song,L.a,L.b,speed,gap,xTimes].join('|'),xSecs=()=>((L.b-L.a)/speed+gap)*xTimes;
+function exportRow(){const row=el('div',{className:'row'},el('span',{className:'lab',textContent:'Export'}));
+ for(const n of[1,4,8,16])row.append(el('button',{textContent:n+'×',ariaLabel:n===1?'Loop once':'Loop '+n+' times',className:xTimes===n?'on':'',onclick:()=>{xTimes=n;ls.set('times',n);draw()}}));
+ row.append(el('button',{id:'xp',className:'grow',onclick:exportAudio}));return row}
+function xPaint(){const b=$('xp');if(!b)return;const done=xReady&&xReady.key===xKey();b.disabled=xBusy;b.classList.toggle('on',!!done);b.textContent=xBusy?'Making audio…':done?'Ready: tap to save':'Export audio'+(ready()?' '+fmt(xSecs()).replace(/\.\d$/,''):'')}
+function wavOf(seg,times){const C=seg.numberOfChannels,n=seg.length,sr=seg.sampleRate,one=new Int16Array(n*C),bytes=n*C*2*times,h=new DataView(new ArrayBuffer(44)),w=(o,t)=>{for(let i=0;i<t.length;i++)h.setUint8(o+i,t.charCodeAt(i))};
+ for(let c=0;c<C;c++){const d=seg.getChannelData(c);for(let i=0,k=c;i<n;i++,k+=C){const x=Math.max(-1,Math.min(1,d[i]));one[k]=Math.round(x*32767)}}
+ w(0,'RIFF');h.setUint32(4,36+bytes,true);w(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,C,true);h.setUint32(24,sr,true);h.setUint32(28,sr*C*2,true);h.setUint16(32,C*2,true);h.setUint16(34,16,true);w(36,'data');h.setUint32(40,bytes,true);
+ return new Blob([h.buffer,...Array(times).fill(one)],{type:'audio/wav'})}
+function xName(){const at=t=>fmt(t).replace(':','m')+'s',part=map?(first===last?'bar '+num(first):'bars '+num(first)+'-'+num(last)):at(L.a)+' to '+at(L.b);
+ return(song.replace(/\.(mp4|m4v|mov)$/i,'')+' - '+part+(speed<1?' - speed '+Math.round(speed*100):'')+(xTimes>1?' - x'+xTimes:'')).replace(/[\\/:*?"<>|]/g,'-')+'.wav'}
+async function saveFile(f,key){
+ if(navigator.maxTouchPoints>0&&navigator.canShare&&navigator.canShare({files:[f]})){
+  try{await navigator.share({files:[f]});xReady=null}
+  catch(e){if(e.name==='AbortError')xReady=null;else{xReady={key,f};say('Audio ready: tap once more to save it')}}   // the device wants a fresh tap if the audio took a while to make
+  return}
+ const u=URL.createObjectURL(f),a=el('a',{href:u,download:f.name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);xReady=null;say('Audio saved to your downloads')}
+async function exportAudio(){if(xBusy)return;if(!song)return say('Add a video first');if(!ready())return say('Choose a loop first, then export it');
+ const key=xKey(),n=song;if(xReady&&xReady.key===key){await saveFile(xReady.f,key);return xPaint()}
+ if(xSecs()>XMAX)return say('That is over 15 minutes: choose fewer repeats or a shorter loop');
+ actx();xReady=null;xBusy=true;xPaint();let f=null;
+ try{await new Promise(k=>setTimeout(k,30));if(!buf||bufFor!==n)await decoding;
+  if(!buf||bufFor!==n){let r=mem.find(m=>m.name===n);if(!r)r=await tx('readonly',s=>s.get(n));if(r&&song===n)await decodeSong(r,true)}
+  if(xKey()!==key)say('The loop changed: tap Export again');
+  else if(!buf||bufFor!==n)say('The sound in this video could not be read');
+  else f=new File([wavOf(segment(L.a,L.b,speed,gap),xTimes)],xName(),{type:'audio/wav'})}
+ catch(e){say('The audio could not be made')}
+ xBusy=false;if(f)await saveFile(f,key);xPaint()}
+{const p=paint;paint=function(){p();xPaint()}}
 window.__eng=()=>eng;window.__vseeks=()=>vseeks;
 
 </script>

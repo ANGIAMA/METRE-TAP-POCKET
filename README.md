@@ -23,3 +23,5 @@ Loop a play-along video by bars, offline. Make a bar map by tapping the 1s or fr
 
 ## LOOP
 `loop.html` - loop any bars of a play-along MP4 on the iPad, iPhone or Mac. Videos are kept inside the app and work offline. Play-alongs made from 19 Dec 2026 carry their own bar map, so each bar is a button; for older videos, tap the bars in once. Mac keys: Space play, L loop, left and right arrows move the loop, - and + speed, F full screen.
+
+Export audio: pick a loop, choose 1×, 4×, 8× or 16×, then Export audio. It makes a WAV of the loop as you hear it (speed and breath included). iPhone and iPad open the share sheet (Save to Files, AirDrop, other apps); the Mac downloads it. 1× makes a single pass to loop in another app. Up to 15 minutes.
