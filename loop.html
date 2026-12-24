@@ -43,6 +43,8 @@ body.full header,body.full #panel{display:none}
 @media (max-width:500px){.row button{padding:6px 7px;font-size:14px;min-width:40px}.lab{min-width:42px;font-size:12px}#lp{font-size:14px!important}}
 @media (min-width:900px) and (orientation:landscape){#main{flex-direction:row!important}#left{flex:1.75!important}#panel{flex:1;max-width:470px}}
 #main{flex:1;min-height:0;display:flex;flex-direction:column}#left{flex:1.2;min-height:0;display:flex;flex-direction:column}
+#main{position:relative}#notes{position:absolute;inset:0;z-index:5;background:var(--bg);display:flex;flex-direction:column;gap:8px;padding:8px 12px}#notes[hidden]{display:none}
+#paper{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#fff;color:#222;border-radius:10px;padding:6px}#paper svg{display:block}
 h2{font-size:15px;margin:4px 0 0}p{margin:0;color:var(--mut);font-size:14px}
 </style>
 </head>
@@ -57,6 +59,7 @@ h2{font-size:15px;margin:4px 0 0}p{margin:0;color:var(--mut);font-size:14px}
   <div id="pos"><i id="rg"></i><i id="hd"></i></div>
  </div>
  <div id="panel"></div>
+ <div id="notes" hidden></div>
 </div>
 <div id="dock"><button id="back" aria-label="Back one bar">◀</button><button id="play">▶ Play</button><button id="fwd" aria-label="On one bar">▶|</button><button id="lp">Loop off</button><button id="fs">Full</button></div>
 </div>
@@ -189,14 +192,14 @@ function follow(){if(!eng)return;const t=eng.pos();
 const want_=()=>smooth&&buf&&L.on&&ready();
 // hook the existing controls
 const _open=open_;open_=async function(n){stopEng();await _open(n);let r=mem.find(m=>m.name===n);if(!r)r=await tx('readonly',s=>s.get(n));if(r)decoding=decodeSong(r)};
-const _start=start;start=async function(){actx();if(want_()){if(runEng())return paint()}stopEng();return _start()};
+const _start=start;start=async function(){hush();actx();if(want_()){if(runEng())return paint()}stopEng();return _start()};
 const _toggle=toggle;toggle=function(){if(eng){stopEng();v.pause();return paint()}return _toggle()};
 function engWatch(){if(!want_()){stopEng();return false}if(eng.key!==[L.a,L.b,speed,gap].join())runEng();follow();return true}
 const _paint=paint;paint=function(){_paint();if(eng)$('play').textContent='❚❚ Pause'};
 const _loopBtn=loopBtn;loopBtn=function(){if(eng){const t=eng.pos();stopEng();L.on=false;v.currentTime=t;v.play();paint();return say('Loop off: playing on')}return _loopBtn()};
 const _setSpeed=setSpeed;setSpeed=function(p){_setSpeed(p);if(eng)runEng()};
 const _draw=draw;draw=async function(){await _draw();if(view!=='loop'||!song)return;const P=$('panel'),row=el('div',{className:'row'},el('span',{className:'lab',textContent:'Smooth'}));
- for(const[o,t]of[[true,'On'],[false,'Off']])row.append(el('button',{textContent:t,className:smooth===o?'on':'',onclick:()=>{smooth=o;ls.set('smooth',o);if(!o)stopEng();else if(!buf&&song)open_(song);draw()}}));P.insertBefore(row,P.children[1]||null);P.insertBefore(exportRow(),P.children[4]||null);paint()};
+ for(const[o,t]of[[true,'On'],[false,'Off']])row.append(el('button',{textContent:t,className:smooth===o?'on':'',onclick:()=>{smooth=o;ls.set('smooth',o);if(!o)stopEng();else if(!buf&&song)open_(song);draw()}}));P.insertBefore(row,P.children[1]||null);P.insertBefore(exportRow(),P.children[4]||null);P.insertBefore(notesRow(),P.children[5]||null);paint()};
 $('play').onclick=()=>toggle();$('lp').onclick=()=>loopBtn();v.onclick=()=>toggle();
 /* ---- EXPORT AUDIO: the loop as a WAV, just as it is heard (speed, breath, smooth join), repeated as many times as chosen ---- */
 var decoding=null,xTimes=ls.get('times',4),xReady=null,xBusy=false;const XMAX=15*60;
@@ -217,18 +220,111 @@ async function saveFile(f,key){
   catch(e){if(e.name==='AbortError')xReady=null;else{xReady={key,f};say('Audio ready: tap once more to save it')}}   // the device wants a fresh tap if the audio took a while to make
   return}
  const u=URL.createObjectURL(f),a=el('a',{href:u,download:f.name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);xReady=null;say('Audio saved to your downloads')}
+async function needSound(n){if(!buf||bufFor!==n)await decoding;
+ if(!buf||bufFor!==n){let r=mem.find(m=>m.name===n);if(!r)r=await tx('readonly',s=>s.get(n));if(r&&song===n)await decodeSong(r,true)}return!!buf&&bufFor===n}
 async function exportAudio(){if(xBusy)return;if(!song)return say('Add a video first');if(!ready())return say('Choose a loop first, then export it');
  const key=xKey(),n=song;if(xReady&&xReady.key===key){await saveFile(xReady.f,key);return xPaint()}
  if(xSecs()>XMAX)return say('That is over 15 minutes: choose fewer repeats or a shorter loop');
  actx();xReady=null;xBusy=true;xPaint();let f=null;
- try{await new Promise(k=>setTimeout(k,30));if(!buf||bufFor!==n)await decoding;
-  if(!buf||bufFor!==n){let r=mem.find(m=>m.name===n);if(!r)r=await tx('readonly',s=>s.get(n));if(r&&song===n)await decodeSong(r,true)}
+ try{await new Promise(k=>setTimeout(k,30));await needSound(n);
   if(xKey()!==key)say('The loop changed: tap Export again');
   else if(!buf||bufFor!==n)say('The sound in this video could not be read');
   else f=new File([wavOf(segment(L.a,L.b,speed,gap),xTimes)],xName(),{type:'audio/wav'})}
  catch(e){say('The audio could not be made')}
  xBusy=false;if(f)await saveFile(f,key);xPaint()}
 {const p=paint;paint=function(){p();xPaint()}}
+/* ---- TRANSCRIBE: the looped bars written out as notes, one line at a time, always from the full-speed sound ---- */
+var N_=null,nBusy=false,hearing=null,nLine=ls.get('line','bass'),nGrid=ls.get('grid','2');
+const SIGS={'2/4':[8,4],'3/4':[12,4],'4/4':[16,4],'5/4':[20,4],'6/8':[12,6],'12/8':[24,6]};            // bar length and beat, in semiquavers
+const sigOf=()=>{const x=ls.get('sig:'+song,'4/4');return SIGS[x]?x:'4/4'};
+function notesRow(){const row=el('div',{className:'row'},el('span',{className:'lab',textContent:'Notes'}));
+ for(const[k,t]of[['bass','Bass'],['tune','Melody']])row.append(el('button',{textContent:t,className:nLine===k?'on':'',onclick:()=>{nLine=k;ls.set('line',k);draw()}}));
+ row.append(el('button',{id:'wn',className:'grow',disabled:nBusy,textContent:nBusy?'Listening…':'Transcribe',onclick:transcribe}));return row}
+// pitch (YIN) every 12 ms, note starts from the jump in level
+async function listen(x0,sr0,bass,tick){const fac=Math.max(1,Math.round(sr0/11025)),sr=sr0/fac,n=Math.floor(x0.length/fac),x=new Float32Array(n);
+ for(let i=0;i<n;i++){let q=0;for(let k=0;k<fac;k++)q+=x0[i*fac+k];x[i]=q/fac}
+ if(bass)for(let pass=0;pass<2;pass++){const a=1-Math.exp(-2*Math.PI*350/sr);let y=0;for(let i=0;i<n;i++)x[i]=y+=a*(x[i]-y)}
+ const H=128,W=bass?1024:512,E=bass?384:256,tmin=Math.floor(sr/(bass?420:1500)),tmax=Math.floor(sr/(bass?28:70)),J=W-tmax,nf=Math.floor(n/H),at=i=>i<0||i>=n?0:x[i],d=new Float32Array(tmax+2),cm=new Float32Array(tmax+2),F=[];
+ const w=new Float32Array(W);let top=0;
+ for(let f=0;f<nf;f++){const c=f*H;let e=0;for(let j=-E/2;j<E/2;j++){const q=at(c+j);e+=q*q}e=Math.sqrt(e/E);top=Math.max(top,e);for(let j=0;j<W;j++)w[j]=at(c-W/2+j);
+  let run=0,hz=0,q=1;cm[0]=1;if(e>.002){for(let t=1;t<=tmax;t++){let s=0;for(let j=0;j<J;j++){const v=w[j]-w[j+t];s+=v*v}d[t]=s;run+=s;cm[t]=run?s*t/run:1}
+   for(let t=tmin;t<tmax;t++)if(cm[t]<.2){while(t+1<tmax&&cm[t+1]<cm[t])t++;const a=cm[t-1],b=cm[t],g=cm[t+1],z=a-2*b+g;hz=sr/(t+(z?(a-g)/(2*z):0));q=b;break}}
+  F.push({t:c/sr,e,m:hz?69+12*Math.log2(hz/440):0,q});if(f%150===0){tick(f/nf);await new Promise(k=>setTimeout(k,0))}}
+ const thr=top*.07;let loud=0,clear=0;for(const f of F){f.v=f.m>0&&f.e>thr;if(f.e>thr){loud++;if(f.v)clear++}}
+ const sm=F.map((f,i)=>{if(!f.v)return 0;const a=[];for(let k=i-2;k<=i+2;k++)if(F[k]&&F[k].v)a.push(F[k].m);a.sort((p,q)=>p-q);return a[a.length>>1]});
+ const on=[];for(let i=1;i<nf;i++){const lo=Math.min(...[1,2,3,4].map(k=>i>=k?F[i-k].e:0));if(F[i].e>thr*1.3&&F[i].e>1.45*lo&&(!on.length||i-on[on.length-1]>6))on.push(i)}
+ // each attack opens a note; between attacks a new steady pitch does too (slurs, hammer-ons)
+ const cuts=[...new Set([0,...on,nf])].sort((a,b)=>a-b),out=[],dt=H/sr;
+ for(let c=0;c<cuts.length-1;c++){let cur=null;const runs=[];for(let i=cuts[c];i<cuts[c+1];i++){if(!F[i].v){if(cur&&i-cur.e>3)cur=null;continue}const m=Math.round(sm[i]);
+   if(cur&&Math.abs(sm[i]-cur.m)<.75){cur.e=i;cur.k++}else{cur={s:i,e:i,m,k:1};runs.push(cur)}}
+  const good=runs.filter(u=>u.k>=5),m=[];for(const u of good){const p=m[m.length-1];if(p&&p.m===u.m)p.e=u.e;else m.push({...u})}
+  m.forEach((u,i)=>{const first=i===0&&c>0&&(u.s-cuts[c])*dt<.12;out.push({t:(first?cuts[c]:u.s)*dt,d:0,m:u.m,end:(i<m.length-1?m[i+1].s:u.e+1)*dt,hit:first})})}
+ // a ringing note that merely wobbles in level is not a new note, but a real second attack is kept
+ return{notes:out.map(o=>({t:o.t,d:o.end-o.t,m:o.m})).filter(o=>o.d>=.05),clear:loud?clear/loud:0}}
+async function transcribe(){if(nBusy)return;if(!song)return say('Add a video first');if(!map)return say('Tap the bars in first, then transcribe');if(!ready()||!(last>=first))return say('Tap a bar to choose what to transcribe');
+ const n=song,f=first,l=last,line=nLine,T=map.t.slice(f,l+2),b=()=>$('wn');actx();nBusy=true;if(b()){b().disabled=true;b().textContent='Listening…'}
+ try{if(!await needSound(n))say('The sound in this video could not be read');
+  else{const sr=buf.sampleRate,pre=.08,A=Math.max(0,Math.round((T[0]-pre)*sr)),B=Math.min(buf.length,Math.round((T[T.length-1]+.05)*sr)),x=new Float32Array(Math.max(0,B-A)),C=buf.numberOfChannels;
+   for(let c=0;c<C;c++){const d=buf.getChannelData(c);for(let i=0;i<x.length;i++)x[i]+=d[A+i]/C}
+   const R=await listen(x,sr,line==='bass',p=>{if(b())b().textContent='Listening '+Math.round(p*100)+'%'});
+   if(song===n){N_={song:n,f,l,T,line,raw:R.notes.map(o=>({...o,t:o.t+A/sr})),clear:R.clear,no:num(f)};if(!R.notes.length)say('No clear notes found: this works on one line at a time');else{await vex();showNotes()}}}}
+ catch(e){say('The notes could not be written this time')}
+ nBusy=false;if(b()){b().disabled=false;b().textContent='Transcribe'}}
+let vexP=null;const vex=()=>vexP||(vexP=new Promise((ok,no)=>{const q=el('script',{src:'vexflow.js',onload:ok,onerror:()=>{vexP=null;q.remove();no(Error('vexflow'))}});document.head.append(q)}));
+// time <-> place in the bars, following the real bar lines
+function place(t){const T=N_.T,[U,beat]=SIGS[sigOf()];let i=0;while(i<T.length-2&&t>=T[i+1])i++;let p=(t-T[i])/(T[i+1]-T[i])*U;if(nGrid==='s'&&beat===4){const k=Math.floor(p/4),g=p/4-k;p=(k+(g<2/3?g*.75:.5+(g-2/3)*1.5))*4}return i*U+p}
+function when(p){const T=N_.T,[U,beat]=SIGS[sigOf()],i=Math.min(T.length-2,Math.floor(p/U));let q=p-i*U;if(nGrid==='s'&&beat===4){const k=Math.floor(q/4),g=q/4-k;q=(k+(g<.5?g/.75:2/3+(g-.5)/1.5))*4}return T[i]+q/U*(T[i+1]-T[i])}
+function quant(){const st=nGrid==='s'?2:+nGrid,end=(N_.T.length-1)*SIGS[sigOf()][0],out=[];
+ for(const o of N_.raw){const s=place(o.t),e=place(o.t+o.d),a=Math.max(0,Math.round(s/st)*st);if(a>=end||e<st*.4||(s<0&&e<st))continue;const z=Math.min(end,Math.max(a+st,Math.round(e/st)*st)),p=out[out.length-1];
+  if(p&&p.a>=a){if(o.d>p.d)out[out.length-1]={a:p.a,z:Math.max(z,p.a+st),m:o.m,d:o.d};continue}if(p&&p.z>a)p.z=a;out.push({a,z,m:o.m,d:o.d})}
+ return out}
+const LET='CDEFGAB',WH=[0,2,4,5,7,9,11],KEYS={'-5':'Db','-4':'Ab','-3':'Eb','-2':'Bb','-1':'F',0:'C',1:'G',2:'D',3:'A',4:'E',5:'B'};
+const alters=k=>{const a={C:0,D:0,E:0,F:0,G:0,A:0,B:0};for(let i=0;i<Math.abs(k);i++)a[k>0?'FCGDAEB'[i]:'BEADGCF'[i]]=k>0?1:-1;return a};
+function keyOf(ns){const set=ls.get('key:'+N_.song,null);if(set!==null)return set;let best=0,bv=1e9;const all=ns.reduce((s,n)=>s+n.z-n.a,0);for(const k of[0,-1,1,-2,2,-3,3,-4,4,-5,5]){const a=alters(k),set=new Set([...LET].map((c,i)=>(WH[i]+a[c]+12)%12));let s=Math.abs(k)*all*.03;for(const n of ns)if(!set.has(n.m%12))s+=n.z-n.a;if(s<bv){bv=s;best=k}}return best}
+function spell(m,k){const pc=m%12,a=alters(k),oct=Math.floor(m/12)-1;for(let i=0;i<7;i++)if((WH[i]+a[LET[i]]+12)%12===pc)return[LET[i],a[LET[i]],oct];const w=WH.indexOf(pc);if(w>=0)return[LET[w],0,oct];
+ const flat=k<0||(k===0&&(pc===10||pc===3));return flat?[LET[WH.indexOf(pc+1)],-1,oct]:[LET[WH.indexOf(pc-1)],1,oct]}
+function cut(len,p,beat){const out=[];while(len>0){const x=[16,12,8,6,4,3,2,1].find(x=>x<=len&&(beat===6?(p%6===0?x!==8&&x!==16:x<=6-p%6):(x<=4||p%4===0))&&!((x===3||x===6)&&p%2))||1;out.push(x);len-=x;p+=x}return out}
+function barsN(){const[U]=SIGS[sigOf()],ns=quant(),bars=[];for(let b=0;b<N_.T.length-1;b++){const B=[],s=b*U,e=s+U;let p=s;for(const n of ns){if(n.a>=e||n.z<=s)continue;const a=Math.max(n.a,s),z=Math.min(n.z,e);if(a>p)B.push({rest:true,len:a-p,at:p-s});B.push({m:n.m+up(),len:z-a,at:a-s,tin:n.a<s,tout:n.z>e});p=z}if(p<e)B.push({rest:true,len:e-p,at:p-s});bars.push(B)}return{bars,ns,key:keyOf(ns)}}
+const up=()=>N_.line==='bass'?12:0,clefN=ns=>{if(N_.line==='bass')return'bass';const a=ns.map(n=>n.m).sort((p,q)=>p-q);return(a[a.length>>1]||60)<57?'bass':'treble'};   // bass is written an octave above where it sounds
+function keyRow(){const k=barsN().key,auto=ls.get('key:'+song,null)===null,go=v=>{ls.set('key:'+song,v);showNotes()};
+ return el('div',{className:'row'},el('span',{className:'lab',textContent:'Key'}),el('button',{textContent:'♭',ariaLabel:'One more flat',disabled:k<=-5,onclick:()=>go(k-1)}),el('span',{style:'min-width:110px;text-align:center;font-size:14px',textContent:k?Math.abs(k)+(k<0?' flat':' sharp')+(Math.abs(k)>1?'s':''):'No sharps or flats'}),el('button',{textContent:'♯',ariaLabel:'One more sharp',disabled:k>=5,onclick:()=>go(k+1)}),el('button',{textContent:'Auto',className:auto?'on':'',onclick:()=>go(null)}))}
+function showNotes(){const B=$('notes');B.hidden=false;B.textContent='';const pick=(lab,opts,cur,set)=>{const q=el('div',{className:'row'},el('span',{className:'lab',textContent:lab}));for(const[k,t]of opts)q.append(el('button',{textContent:t,className:cur===k?'on':'',onclick:()=>{hush();set(k);showNotes()}}));return q};
+ B.append(el('div',{className:'row'},el('b',{className:'grow',textContent:(N_.line==='bass'?'Bass, ':'Melody, ')+(N_.f===N_.l?'bar '+N_.no:'bars '+N_.no+' to '+(N_.no+N_.l-N_.f))}),el('button',{id:'nh',textContent:'Hear notes',onclick:hear}),el('button',{textContent:'Send to Dorico',onclick:sendDorico}),el('button',{textContent:'Close',onclick:()=>{hush();B.hidden=true}})),
+  pick('Time',Object.keys(SIGS).map(k=>[k,k]),sigOf(),k=>ls.set('sig:'+song,k)),
+  pick('Smallest',[['4','Crotchet'],['2','Quaver'],['s','Swung quaver'],['1','Semiquaver']],nGrid,k=>{nGrid=k;ls.set('grid',k)}),
+  keyRow(),
+  el('p',{textContent:N_.clear<.6?'This sounds like several instruments at once, so expect wrong notes. A single stem works much better.':'A first draft: check it by ear against the loop.'}),el('div',{id:'paper'}));drawNotes()}
+function drawNotes(){const host=$('paper'),VF=Vex.Flow,{bars,ns,key}=barsN(),sig=sigOf(),[U,beat]=SIGS[sig],clef=clefN(ns),W=Math.max(300,host.clientWidth-14),head=50+11*Math.abs(key)+30,most=Math.max(...bars.map(b=>b.length)),want=Math.max(130,most*24+30),per=Math.max(1,Math.min(4,Math.floor((W-20-head)/want))),lh=125;
+ const D={1:'16',2:'8',3:'8d',4:'q',6:'qd',8:'h',12:'hd',16:'w'},base=alters(key),r=new VF.Renderer(host,VF.Renderer.Backends.SVG);r.resize(W,Math.ceil(bars.length/per)*lh+30);const c=r.getContext();let carry=null;
+ bars.forEach((evs,b)=>{const li=Math.floor(b/per),ci=b%per,bw=(W-20-head)/per,x=10+(ci?head+ci*bw:0),st=new VF.Stave(x,20+li*lh,bw+(ci?0:head));if(!ci){st.addClef(clef);if(key)st.addKeySignature(KEYS[key])}if(!b)st.addTimeSignature(sig);st.setMeasure(N_.no+b);st.setContext(c).draw();
+  const notes=[],beams=[],ties=[],acc={};let grp=[],gb=-1;const shut=()=>{if(grp.length>1)beams.push(new VF.Beam(grp));grp=[];gb=-1};let prev=null;
+  if(evs.length===1&&evs[0].rest){notes.push(new VF.StaveNote({clef,keys:[clef==='bass'?'d/3':'b/4'],duration:'wr',align_center:true}));carry=null}
+  else for(const e of evs){let at=e.at,mine=null;for(const len of cut(e.len,at,beat)){const d=D[len];let n;
+    if(e.rest)n=new VF.StaveNote({clef,keys:[clef==='bass'?'d/3':'b/4'],duration:d+'r'});
+    else{const[L,a,o]=spell(e.m,key),k=L+o,was=k in acc?acc[k]:base[L];n=new VF.StaveNote({clef,keys:[L.toLowerCase()+(a>0?'#':a<0?'b':'')+'/'+o],duration:d,auto_stem:true});if(a!==was){n.addModifier(new VF.Accidental(a>0?'#':a<0?'b':'n'),0);acc[k]=a}}
+    if(d.endsWith('d'))VF.Dot.buildAndAttach([n],{all:true});notes.push(n);
+    if(!e.rest){if(mine)ties.push([mine,n]);else if(e.tin&&carry)ties.push(carry.li===li?[carry.n,n]:[null,n]);mine=n}
+    const g=Math.floor(at/beat);if(!e.rest&&len<4){if(g!==gb)shut();gb=g;grp.push(n)}else shut();at+=len}
+   carry=!e.rest&&e.tout?{n:mine,li}:null}
+  shut();const v=new VF.Voice({num_beats:U,beat_value:16}).setStrict(false);v.addTickables(notes);new VF.Formatter().joinVoices([v]).format([v],Math.max(40,st.getNoteEndX()-st.getNoteStartX()-12));v.draw(c,st);beams.forEach(q=>q.setContext(c).draw());
+  ties.forEach(([a,z])=>new VF.StaveTie({first_note:a,last_note:z,first_indices:[0],last_indices:[0]}).setContext(c).draw())})}
+function hush(){if(hearing){hearing.o.forEach(o=>{try{o.stop()}catch(e){}});clearTimeout(hearing.t);hearing=null}if($('nh'))$('nh').textContent='Hear notes'}
+function hear(){if(hearing)return hush();const c=actx();if(!c)return;if(eng)stopEng();hold=0;v.pause();paint();const ns=quant(),t0=c.currentTime+.1-N_.T[0],o=[];
+ for(const n of ns){const a=t0+when(n.a),z=Math.max(a+.08,t0+when(n.z)-.02),q=c.createOscillator(),g=c.createGain();q.type='triangle';q.frequency.value=440*2**((n.m+up()-69)/12);g.gain.setValueAtTime(.0001,a);g.gain.exponentialRampToValueAtTime(.35,a+.015);g.gain.setValueAtTime(.35,Math.max(a+.016,z-.03));g.gain.exponentialRampToValueAtTime(.0001,z);q.connect(g);g.connect(c.destination);q.start(a);q.stop(z+.02);o.push(q)}
+ hearing={o,t:setTimeout(hush,(N_.T[N_.T.length-1]-N_.T[0]+.3)*1000)};$('nh').textContent='Stop'}
+const xe=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function scoreXml(){const{bars,ns,key}=barsN(),sig=sigOf(),[U,beat]=SIGS[sig],[n,d]=sig.split('/'),clef=clefN(ns),bass=N_.line==='bass',T=N_.T,q=(U/4)*60*(T.length-1)/(T[T.length-1]-T[0]),TY={1:'16th',2:'eighth',3:'eighth',4:'quarter',6:'quarter',8:'half',12:'half',16:'whole'};let b='';
+ bars.forEach((evs,i)=>{b+=`<measure number="${N_.no+i}">`;if(!i)b+=`<attributes><divisions>4</divisions><key><fifths>${key}</fifths></key><time><beats>${n}</beats><beat-type>${d}</beat-type></time><clef>${clef==='bass'?'<sign>F</sign><line>4</line>':'<sign>G</sign><line>2</line>'}</clef>${bass?'<transpose><diatonic>0</diatonic><chromatic>0</chromatic><octave-change>-1</octave-change></transpose>':''}</attributes><direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>${beat===6?'<beat-unit-dot/>':''}<per-minute>${Math.round(beat===6?q/1.5:q)}</per-minute></metronome></direction-type><sound tempo="${q.toFixed(2)}"/></direction>${nGrid==='s'&&beat===4?'<direction placement="above"><direction-type><words>Swung quavers</words></direction-type></direction>':''}`;
+  if(evs.length===1&&evs[0].rest)b+=`<note><rest measure="yes"/><duration>${U}</duration><voice>1</voice></note>`;
+  else for(const e of evs){const ps=cut(e.len,e.at,beat);ps.forEach((len,k)=>{const s=!e.rest&&(k>0||e.tin),t=!e.rest&&(k<ps.length-1||e.tout),p=e.rest?null:spell(e.m,key);
+   b+='<note>'+(e.rest?'<rest/>':`<pitch><step>${p[0]}</step>${p[1]?`<alter>${p[1]}</alter>`:''}<octave>${p[2]}</octave></pitch>`)+`<duration>${len}</duration>${s?'<tie type="stop"/>':''}${t?'<tie type="start"/>':''}<voice>1</voice><type>${TY[len]}</type>${[3,6,12].includes(len)?'<dot/>':''}${s||t?`<notations>${s?'<tied type="stop"/>':''}${t?'<tied type="start"/>':''}</notations>`:''}</note>`})}
+  b+='</measure>'});
+ const title=xe(N_.song.replace(/\.(mp4|m4v|mov)$/i,''));return`<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n<score-partwise version="4.0"><work><work-title>${title}</work-title></work><part-list><score-part id="P1"><part-name>${bass?'Bass Guitar':'Melody'}</part-name></score-part></part-list><part id="P1">${b}</part></score-partwise>`}
+async function sendDorico(){const xml=scoreXml(),name=(N_.song.replace(/\.(mp4|m4v|mov)$/i,'')+' - '+(N_.line==='bass'?'bass':'melody')+' bars '+N_.no+'-'+(N_.no+N_.l-N_.f)).replace(/[\\/:*?"<>|]/g,'-')+'.musicxml',f=new File([xml],name,{type:'application/vnd.recordare.musicxml+xml'});
+ if(navigator.maxTouchPoints>0&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')say('Tap Send to Dorico once more')}return}
+ if(/Mac/.test(navigator.platform||'')&&!(navigator.maxTouchPoints>1)){say('Sending to Dorico…');for(const h of['127.0.0.1','localhost'])try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),4000),q=await fetch('http://'+h+':8765/dorico?name='+encodeURIComponent(name),{method:'POST',body:xml,headers:{'Content-Type':'text/plain'},signal:ac.signal});clearTimeout(tm);if(q.ok)return say('Opened in Dorico')}catch(e){}}   // the OROH Master App, as in 8 Track
+ const u=URL.createObjectURL(f),a=el('a',{href:u,download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);say('Saved to your downloads: open it in Dorico')}
+{const d=draw;draw=async function(){if(N_&&(view!=='loop'||song!==N_.song)){hush();$('notes').hidden=true}return d()};let w=innerWidth;addEventListener('resize',()=>{if(N_&&!$('notes').hidden&&innerWidth!==w){w=innerWidth;$('paper').textContent='';drawNotes()}})}
 window.__eng=()=>eng;window.__vseeks=()=>vseeks;
 
 </script>
