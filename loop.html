@@ -21,6 +21,7 @@ button,.btn{appearance:none;-webkit-appearance:none;border:1px solid var(--line)
 button:active{background:#2c3547}button.on{background:var(--red);border-color:var(--red);color:#fff}button:disabled{opacity:.4}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
 #stage{position:relative;background:#000;flex:1 1 44%;min-height:150px;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
+#stage.fol video{transition:transform .3s ease}
 #stage video{transform-origin:0 0;transform:translate(var(--zx,0px),var(--zy,0px)) scale(var(--zz,1))}
 video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:20px;background:#000}
@@ -344,7 +345,24 @@ st.addEventListener('pointermove',e=>{if(!P.has(e.pointerId)||!g)return;P.set(e.
 const up=e=>{if(!P.delete(e.pointerId))return;const a=pts();g=a.length?{z:Z.z,fx:Z.fx,fy:Z.fy,a:a.map(p=>({...p}))}:null;if(!a.length)put(1)};
 for(const n of['pointerup','pointercancel'])st.addEventListener(n,up);
 st.addEventListener('click',e=>{if(moved>8){e.stopPropagation();e.preventDefault();moved=0}},true);
-addEventListener('resize',()=>put());v.addEventListener('loadedmetadata',()=>put());new ResizeObserver(()=>put()).observe(st);put()})();
+addEventListener('resize',()=>put());v.addEventListener('loadedmetadata',()=>put());new ResizeObserver(()=>put()).observe(st);put();
+/* Follow: when zoomed in, find the red line (or red dot) in the picture and keep it in view, a page at a time */
+if(Z.follow==null)Z.follow=true;let hold=0;const cv=document.createElement('canvas');cv.width=640;cv.height=360;const cx=cv.getContext('2d',{willReadFrequently:true});
+st.addEventListener('pointermove',()=>{if(moved>8)hold=performance.now()+3000});
+function red(){const s=(v2&&v2.style.visibility==='visible')?v2:v;if(!s.videoWidth)return null;try{const CW=640,CH=360;cx.drawImage(s,0,0,CW,CH);const d=cx.getImageData(0,0,CW,CH).data,col=new Uint16Array(CW),ys=new Float32Array(CW);let sx=0,sy=0,n=0;
+ for(let y=0;y<CH;y++)for(let x=0;x<CW;x++){const i=(y*CW+x)*4,r=d[i];if(r>90&&r-d[i+1]>55&&r-d[i+2]>55&&d[i+1]<170){col[x]++;ys[x]+=y;if(y<CH*.9){sx+=x;sy+=y;n++}}}
+ let bx=-1,bc=0;for(let x=0;x<CW;x++){if(col[x]<14)continue;let w=1;for(let k=x-1;k>=0&&col[k]>=col[x]/2;k--)w++;for(let k=x+1;k<CW&&col[k]>=col[x]/2;k++)w++;if(w<=6&&col[x]>bc){bc=col[x];bx=x}}
+ if(bx>=0)return{x:(bx+.5)/CW,y:ys[bx]/bc/CH};if(n>=4)return{x:sx/n/CW,y:sy/n/CH};return null}catch(e){return null}}
+window.zoomRed=red;
+setInterval(()=>{if(Z.z<1.01||!Z.follow||P.size||performance.now()<hold||document.hidden)return;const c=red();if(!c)return;const W=st.clientWidth,H=st.clientHeight,r=v.videoWidth/v.videoHeight,pw=Math.min(W,H*r)/W,ph=Math.min(H,W/r)/H,
+ X=.5+(c.x-.5)*pw,Y=.5+(c.y-.5)*ph,rx=(X-(Z.fx-.5/Z.z))*Z.z,ry=(Y-(Z.fy-.5/Z.z))*Z.z;let ch=0;
+ if(rx>.8||rx<.08){Z.fx=X+.3/Z.z;ch=1}if(ry>.72||ry<.28){Z.fy=Y;ch=1}
+ if(ch){st.classList.add('fol');put();clearTimeout(st._f);st._f=setTimeout(()=>st.classList.remove('fol'),350)}},150);
+window.zoomFollow={get on(){return Z.follow},set(b){Z.follow=!!b;hold=0;put(1)},get z(){return Z.z}}})();
+const _draw2=draw;draw=async function(){await _draw2();if(view!=='loop'||!song)return;const P=$('panel'),row=el('div',{className:'row'},el('span',{className:'lab',textContent:'Follow'}));
+ for(const[b,l]of[[true,'On'],[false,'Off']]){const k=el('button',{textContent:l});if(zoomFollow.on===b)k.classList.add('on');k.onclick=()=>{zoomFollow.set(b);for(const x of row.querySelectorAll('button'))x.classList.toggle('on',x===k);say(b?'When zoomed in, the picture follows the red line':'Follow off')};row.append(k)}
+ row.append(el('span',{className:'lab',textContent:'the red line when zoomed',style:'min-width:0;flex:1'}));const f=P.querySelector('.row');f&&f.parentNode?f.parentNode.insertBefore(row,f.nextSibling):P.append(row)};
+
 </script>
 </body>
 </html>
