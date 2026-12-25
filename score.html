@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#000">
+<title>LOOP Score</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#fff;font:15px/1.3 -apple-system,system-ui,Helvetica,Arial,sans-serif;overflow:hidden;overscroll-behavior:none}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#top{display:flex;align-items:center;gap:10px;padding:6px 10px;min-height:40px}
+#title{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto}
+#where{white-space:nowrap;color:#cfd3dc;font-variant-numeric:tabular-nums}
+#view{position:relative;flex:1 1 auto;overflow:hidden;touch-action:none;cursor:grab}
+#strip{position:absolute;left:0;top:0;height:100%;will-change:transform}
+#strip svg{position:absolute;overflow:visible;color:#fff}
+#strip .lb{font:700 300px Helvetica,Arial,sans-serif;fill:#fff;text-anchor:middle}
+#head{position:absolute;top:8%;bottom:8%;width:3px;margin-left:-1.5px;background:#e0302a;border-radius:2px;pointer-events:none;display:none}
+#lp{position:absolute;top:0;height:100%;background:rgba(255,255,255,.09);border-left:2px solid #8a93a6;border-right:2px solid #8a93a6;pointer-events:none;display:none}
+#empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px;color:#cfd3dc}
+#dock{display:flex;gap:6px;padding:8px 8px 10px;justify-content:center;flex-wrap:wrap}
+button,label.b{font:inherit;font-weight:600;color:#fff;background:#1b2233;border:1px solid #2f3a55;border-radius:10px;min-height:44px;min-width:48px;padding:6px 12px;cursor:pointer}
+button.on{background:#e0302a;border-color:#e0302a}
+button.big{min-width:86px}
+#msg{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#1b2233;border:1px solid #2f3a55;border-radius:10px;padding:8px 14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+#msg.show{opacity:1}
+video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+@media (max-height:430px){#top{min-height:30px;padding:2px 10px}#dock{padding:4px 8px 6px}button,label.b{min-height:38px}}
+</style></head><body>
+<div id="top"><div id="title">LOOP Score</div><div id="where"></div><label class="b" style="display:inline-flex;align-items:center">Open<input id="file" type="file" accept="video/*,audio/*,.mp4,.m4v,.mov" hidden></label></div>
+<div id="view"><div id="strip"></div><div id="lp"></div><div id="head"></div>
+ <div id="empty"><div><b>Open a score video</b><br>Choose an MP4 made for LOOP Score.<br>The score is drawn live, so it stays sharp and scrolls with the music.</div></div></div>
+<div id="dock">
+ <button id="bk" aria-label="Back one bar">◀ Bar</button><button id="play" class="big">Play</button><button id="fw" aria-label="Forward one bar">Bar ▶</button>
+ <button id="sp">100%</button><button id="loop">Loop off</button><button id="zo" aria-label="Smaller">−</button><button id="zi" aria-label="Bigger">+</button></div>
+<div id="msg"></div><video id="v" playsinline webkit-playsinline preload="auto"></video>
+<script src="verovio-toolkit-wasm.js"></script>
+<script>
+'use strict';
+const $=i=>document.getElementById(i),v=$('v'),view=$('view'),strip=$('strip');
+let mt;const say=t=>{$('msg').textContent=t;$('msg').classList.add('show');clearTimeout(mt);mt=setTimeout(()=>$('msg').classList.remove('show'),2600)};
+const ls={get(k,d){try{const x=localStorage.getItem('ls_'+k);return x==null?d:JSON.parse(x)}catch(e){return d}},set(k,x){try{localStorage.setItem('ls_'+k,JSON.stringify(x))}catch(e){}}};
+/* ---- keep the last file so the page reopens with it ---- */
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('loopscore',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const keep=async f=>{try{const d=await idb();d.transaction('f','readwrite').objectStore('f').put(f,'last')}catch(e){}};
+const last=async()=>{try{const d=await idb();return await new Promise(ok=>{const r=d.transaction('f').objectStore('f').get('last');r.onsuccess=()=>ok(r.result||null);r.onerror=()=>ok(null)})}catch(e){return null}};
+/* ---- read the score that travels inside the MP4 ---- */
+async function readScore(f){const n=Math.min(f.size,6*1048576),b=new Uint8Array(await f.slice(f.size-n).arrayBuffer()),s=new TextDecoder('latin1').decode(b),i=s.lastIndexOf('OROHSCORE');if(i<0)return null;
+ let j=s.indexOf('OROHBARS',i);if(j<0)j=b.length;return JSON.parse(new TextDecoder().decode(b.slice(i+9,j)))}
+let tk=null;const vrvReady=new Promise(ok=>{const go=()=>{if(tk)return ok();try{tk=new verovio.toolkit();ok()}catch(e){setTimeout(go,60)}};verovio.module.onRuntimeInitialized=go;setTimeout(go,200)});
+/* ---- state ---- */
+let S=null,A=[],M=[],X0=0,X1=1,YT=0,YB=1,k=.05,kBase=.05,zoom=ls.get('szoom',1),tiles=[],url=null,loopA=-1,loopB=-1,loopStep=0,speeds=[1,.85,.7,.5],spi=0;
+const HEADX=()=>Math.max(60,view.clientWidth*.22);
+const T=q=>{const s=S.s,n=s.length;return q<n?s[q]:s[n-1]+(q-n+1)*(s[n-1]-s[n-2])};
+function xAt(t){let a=0,b=A.length-1;if(!A.length)return 0;if(t<=A[0][0])return A[0][1];if(t>=A[b][0])return A[b][1]+(t-A[b][0])*600;
+ while(b-a>1){const m=(a+b)>>1;A[m][0]<=t?a=m:b=m}const p=A[a],q=A[b];return p[1]+(q[1]-p[1])*(t-p[0])/Math.max(q[0]-p[0],1e-6)}
+function tAtX(x){let a=0,b=A.length-1;if(x<=A[0][1])return A[0][0];if(x>=A[b][1])return A[b][0];while(b-a>1){const m=(a+b)>>1;A[m][1]<=x?a=m:b=m}const p=A[a],q=A[b];return p[0]+(q[0]-p[0])*(x-p[1])/Math.max(q[1]-p[1],1e-6)}
+const barAt=t=>{let b=0;const B=S.t;for(let i=0;i<B.length;i++){if(B[i]<=t+.02)b=i;else break}return b};
+/* ---- draw the score once, as one long line cut into tiles ---- */
+async function build(){await vrvReady;tk=tk||new verovio.toolkit();
+ tk.setOptions({breaks:'none',adjustPageWidth:true,adjustPageHeight:true,scale:100,header:'none',footer:'none',pageMarginLeft:50,pageMarginRight:50,pageMarginTop:150,pageMarginBottom:150,mnumInterval:1,font:'Bravura'});
+ tk.loadData(S.xml);const svg=tk.renderToSVG(1),tm=tk.renderToTimemap({includeMeasures:true});
+ const tmp=document.createElement('div');tmp.style.cssText='position:absolute;left:-99999px;top:0;visibility:hidden';tmp.innerHTML=svg;document.body.append(tmp);
+ const root=tmp.querySelector('svg'),defs=root.querySelector('defs'),sys=tmp.querySelector('g.system'),ms=[...sys.querySelectorAll(':scope > g.measure')];
+ M=ms.map(m=>{const p=m.querySelector('g.staff > path'),d=p.getAttribute('d').match(/-?[\d.]+/g).map(Number),ys=[...m.querySelectorAll('g.staff > path')].slice(0,5).map(q=>+q.getAttribute('d').match(/-?[\d.]+/g)[1]);return{el:m,x0:d[0],x1:d[2],y0:Math.min(...ys),y1:Math.max(...ys)}});
+ X0=M[0].x0-150;X1=M[M.length-1].x1+150;const y0=M[0].y0,y1=M[0].y1;YT=y0-1500;YB=y1+1500;
+ const nx=id=>{const u=tmp.querySelector('#'+CSS.escape(id)+' .notehead use')||tmp.querySelector('#'+CSS.escape(id)+' use');if(!u)return null;const m=(u.getAttribute('transform')||'').match(/translate\(\s*(-?[\d.]+)[ ,]+(-?[\d.]+)/);return m?[+m[1],+m[2]]:null};
+ /* time anchors: every note start, plus beat 1 of bars that begin with a rest */
+ const a=[],seen=new Set();for(const e of tm){if(!e.on)continue;const q=Math.round(e.qstamp*4);for(const id of e.on){const p=nx(id);if(p){a.push([T(q),p[0]+95]);seen.add(q);break}}}
+ M.forEach((m,i)=>{const q=Math.round((S.q?S.q[i]:i*16));if(seen.has(q))return;const f=m.el.querySelector('g.rest use, g.mRest use, g.note .notehead use');let x=m.x0+200;if(f){const t=(f.getAttribute('transform')||'').match(/translate\(\s*(-?[\d.]+)/);if(t)x=+t[1]+95}a.push([S.t[i],x])});
+ a.sort((p,q)=>p[0]-q[0]);A=[];for(const p of a){if(A.length&&p[0]-A[A.length-1][0]<1e-4)continue;if(A.length&&p[1]<A[A.length-1][1])p[1]=A[A.length-1][1];A.push(p)}
+ /* names under notes that sit on ledger lines */
+ const NS='http://www.w3.org/2000/svg';for(const m of M){for(const n of m.el.querySelectorAll('g.note')){const p=nx(n.id);if(!p)continue;const lo=p[1]>=m.y1+170,hi=p[1]<=m.y0-170;if(!lo&&!hi)continue;
+   let at={},aa={};try{at=tk.getElementAttr(n.id)||{};const ae=n.querySelector('g.accid');if(ae&&ae.id)aa=tk.getElementAttr(ae.id)||{}}catch(e){}if(!at.pname)continue;const ac=aa.accid||aa['accid.ges']||at['accid.ges']||at.accid||'',nm=at.pname.toUpperCase()+(ac==='f'?'\u266d':ac==='s'?'\u266f':'');
+   const t=document.createElementNS(NS,'text');t.setAttribute('class','lb');t.setAttribute('x',p[0]+95);t.setAttribute('y',lo?Math.max(p[1]+470,m.y1+560):m.y1+560);t.textContent=nm;m.el.append(t)}}
+ /* chord names: bring each one down to sit just above its own bar; drop the tempo mark */
+ for(const e of tmp.querySelectorAll('g.tempo'))e.remove();
+ for(const m of M){let top=m.y0;for(const n of m.el.querySelectorAll('g.note')){const p=nx(n.id);if(p)top=Math.min(top,p[1])}
+  for(const hm of m.el.querySelectorAll('g.harm, g.dir')){const tx=hm.querySelector('text');if(!tx)continue;const y=+tx.getAttribute('y')||+((tx.querySelector('tspan[y]')||tx).getAttribute('y'))||0,want=hm.matches('g.harm')?Math.min(m.y0-330,top-420):m.y0-1050;hm.setAttribute('transform',`translate(0,${want-y})`)}}
+ /* tiles of four bars: small pictures the phone can move smoothly */
+ strip.innerHTML='';tiles=[];const hold=document.createElementNS(NS,'svg');hold.setAttribute('width',0);hold.setAttribute('height',0);hold.style.position='absolute';for(const c of [...root.children])if(c.tagName==='defs'||c.tagName==='style')hold.append(c);strip.append(hold);
+ const sysAttrs=[...sys.attributes],pm=tmp.querySelector('g.page-margin'),col=(pm&&pm.closest('[color]'));
+ for(let i=0;i<M.length;i+=4){const g=M.slice(i,i+4),a0=i?g[0].x0:X0,a1=i+4>=M.length?X1:g[g.length-1].x1,s=document.createElementNS(NS,'svg');s.setAttribute('viewBox',`${a0} ${YT} ${a1-a0} ${YB-YT}`);s.setAttribute('preserveAspectRatio','none');
+  const gg=document.createElementNS(NS,'g');gg.setAttribute('fill','currentColor');gg.setAttribute('stroke','currentColor');gg.setAttribute('class','system');
+  if(i===0)for(const c of [...sys.children])if(!c.matches('g.measure'))gg.append(c);for(const m of g)gg.append(m.el);s.append(gg);strip.append(s);tiles.push({s,a0,a1})}
+ /* verovio paints through currentColor; staff lines are strokes, glyphs are fills */
+ for(const p of strip.querySelectorAll('path'))if(!p.getAttribute('fill')&&p.getAttribute('stroke-width')){p.setAttribute('fill','none')}
+ for(const u of strip.querySelectorAll('use,text,rect,polygon,ellipse'))u.setAttribute('stroke','none');for(const r of strip.querySelectorAll('g.reh rect'))r.setAttribute('stroke','currentColor');
+ tmp.remove();size();$('empty').style.display='none';$('head').style.display='block'}
+function size(){if(!tiles.length)return;const H=view.clientHeight;kBase=Math.min(H*.2/720,view.clientWidth/((X1-X0)/M.length*1.05));k=kBase*zoom;const h=(YB-YT)*k,top=(H-h)/2;
+ for(const t of tiles){t.s.style.left=((t.a0-X0)*k)+'px';t.s.style.top=top+'px';t.s.style.width=((t.a1-t.a0)*k+.6)+'px';t.s.style.height=h+'px'}
+ $('head').style.left=HEADX()+'px';const st=(M[0].y0-YT)*k+top,sb=(M[0].y1-YT)*k+top,pad=(sb-st)*.9;$('head').style.top=Math.max(0,st-pad)+'px';$('head').style.bottom=Math.max(0,H-sb-pad)+'px';paintLoop();frame(true)}
+/* ---- a smooth clock: the audio clock, evened out between its updates ---- */
+let cm=0,cp=0;function now(){const ct=v.currentTime;if(v.paused||v.seeking){cm=ct;cp=performance.now();return ct}const p=performance.now();let est=cm+(p-cp)/1000*v.playbackRate;
+ if(Math.abs(ct-est)>.15){est=ct}else est+=(ct-est)*.04;cm=est;cp=p;return est}
+let lastX=null,lastBar=-1;function frame(force){if(!S||!A.length)return;const t=now();
+ if(loopStep===2&&!v.paused&&loopB>=loopA){const end=loopB+1<S.t.length?S.t[loopB+1]:v.duration;if(t>=end-.005||t<S.t[loopA]-.3){v.currentTime=S.t[loopA];cm=S.t[loopA];cp=performance.now()}}
+ const x=(xAt(t)-X0)*k,px=HEADX()-x;if(force||lastX===null||Math.abs(px-lastX)>.05){strip.style.transform=`translate3d(${px.toFixed(2)}px,0,0)`;lastX=px;if(loopStep)paintLoop()}
+ const b=barAt(t);if(b!==lastBar||force){lastBar=b;let sec='';for(const s of S.sec||[])if(s[0]<=b)sec=s[1];$('where').textContent=(sec?sec+' \u00b7 ':'')+'Bar '+(b+1)}}
+(function raf(){frame();requestAnimationFrame(raf)})();
+function paintLoop(){const e=$('lp');if(!S||loopStep===0||loopA<0){e.style.display='none';return}const b=loopStep===2?loopB:loopA,x0=(M[loopA].x0-X0)*k+(lastX||0),x1=(M[b].x1-X0)*k+(lastX||0);e.style.display='block';e.style.left=x0+'px';e.style.width=Math.max(2,x1-x0)+'px'}
+/* ---- controls ---- */
+const seek=t=>{v.currentTime=Math.max(0,Math.min(t,(v.duration||1e9)-.05));cm=v.currentTime;cp=performance.now();frame(true)};
+const toggle=()=>{if(!S)return;if(v.paused)v.play().catch(()=>say('Tap Play again'));else v.pause()};
+v.addEventListener('play',()=>{$('play').textContent='Pause';$('play').classList.add('on')});v.addEventListener('pause',()=>{$('play').textContent='Play';$('play').classList.remove('on')});
+$('play').onclick=toggle;
+$('bk').onclick=()=>{if(!S)return;const t=v.currentTime,b=barAt(t);seek(S.t[t-S.t[b]>.35&&!v.paused||t-S.t[b]>.05&&v.paused?b:Math.max(0,b-1)])};
+$('fw').onclick=()=>{if(!S)return;seek(S.t[Math.min(S.t.length-1,barAt(v.currentTime)+1)])};
+$('sp').onclick=()=>{spi=(spi+1)%speeds.length;v.playbackRate=speeds[spi];$('sp').textContent=Math.round(speeds[spi]*100)+'%';$('sp').classList.toggle('on',spi>0)};
+$('loop').onclick=()=>{if(!S)return;const b=barAt(v.currentTime);if(loopStep===0){loopA=b;loopStep=1;$('loop').textContent='End bar?';say('Loop starts at bar '+(b+1)+'. Move to the last bar of the loop and press again.')}
+ else if(loopStep===1){loopB=Math.max(b,loopA);loopStep=2;$('loop').textContent='Loop '+(loopA+1)+'\u2013'+(loopB+1);say('Looping bars '+(loopA+1)+' to '+(loopB+1));seek(S.t[loopA])}
+ else{loopStep=0;$('loop').textContent='Loop off'}$('loop').classList.toggle('on',loopStep>0);paintLoop()};
+const setZoom=z=>{zoom=Math.min(3,Math.max(.5,z));ls.set('szoom',zoom);size()};$('zi').onclick=()=>setZoom(zoom*1.2);$('zo').onclick=()=>setZoom(zoom/1.2);
+/* drag the score to move through the tune; tap it to play or pause; pinch to change size */
+(()=>{const P=new Map();let g=null,moved=0,was=false;
+ view.addEventListener('pointerdown',e=>{if(!S||e.target.closest('#empty'))return;P.set(e.pointerId,e.clientX);try{view.setPointerCapture(e.pointerId)}catch(_){}const a=[...P.values()];
+  if(a.length===1){moved=0;was=!v.paused;g={x:e.clientX,t:v.currentTime}}else g={d:Math.abs(a[0]-a[1])||1,z:zoom,pinch:1}});
+ view.addEventListener('pointermove',e=>{if(!P.has(e.pointerId)||!g)return;P.set(e.pointerId,e.clientX);const a=[...P.values()];
+  if(g.pinch&&a.length>=2){moved=99;setZoom(g.z*Math.abs(a[0]-a[1])/g.d)}else if(!g.pinch){const dx=e.clientX-g.x;moved=Math.max(moved,Math.abs(dx));if(moved>8){if(!v.paused)v.pause();seek(tAtX(xAt(g.t)-dx/k))}}});
+ const up=e=>{if(!P.delete(e.pointerId))return;if(P.size)return;if(g&&!g.pinch){if(moved<=8)toggle();else if(was)v.play().catch(()=>{})}g=null};
+ view.addEventListener('pointerup',up);view.addEventListener('pointercancel',up)})();
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();toggle()}else if(e.code==='ArrowLeft')$('bk').click();else if(e.code==='ArrowRight')$('fw').click()});
+addEventListener('resize',size);new ResizeObserver(size).observe(view);
+/* ---- open a file ---- */
+async function open_(f,quiet){let sc=null;try{sc=await readScore(f)}catch(e){}if(!sc||!sc.xml){if(!quiet)say('This file has no live score inside it. Ask for a LOOP Score version.');return}
+ S=sc;loopStep=0;$('loop').textContent='Loop off';$('loop').classList.remove('on');$('title').textContent=S.title||f.name;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);v.src=url;v.playbackRate=speeds[spi];
+ $('empty').style.display='flex';$('empty').firstElementChild.innerHTML='Drawing the score\u2026';await new Promise(r=>setTimeout(r,30));
+ try{await build()}catch(e){$('empty').firstElementChild.textContent='Could not draw this score: '+e.message;return}if(!quiet)keep(f)}
+$('file').onchange=e=>{const f=e.target.files[0];if(f)open_(f);e.target.value=''};
+last().then(f=>{if(f&&!S)open_(f,true)});
+</script></body></html>
