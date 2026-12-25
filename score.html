@@ -26,9 +26,9 @@ button.big{min-width:86px}
 video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 @media (max-height:430px){#top{min-height:30px;padding:2px 10px}#dock{padding:4px 8px 6px}button,label.b{min-height:38px}}
 </style></head><body>
-<div id="top"><div id="title">LOOP Score</div><div id="where"></div><label class="b" style="display:inline-flex;align-items:center">Open<input id="file" type="file" accept="video/*,audio/*,.mp4,.m4v,.mov" hidden></label></div>
+<div id="top"><div id="title">LOOP Score</div><div id="where"></div><label class="b" style="display:inline-flex;align-items:center">Open<input id="file" type="file" hidden></label></div>
 <div id="view"><div id="strip"></div><div id="lp"></div><div id="head"></div>
- <div id="empty"><div><b>Open a score video</b><br>Choose an MP4 made for LOOP Score.<br>The score is drawn live, so it stays sharp and scrolls with the music.</div></div></div>
+ <div id="empty"><div><b>Open a score video</b><br>Press Open and choose a <b>.loopscore</b> file from Files.<br>The score is drawn live, so it stays sharp and scrolls with the music.</div></div></div>
 <div id="dock">
  <button id="bk" aria-label="Back one bar">◀ Bar</button><button id="play" class="big">Play</button><button id="fw" aria-label="Forward one bar">Bar ▶</button>
  <button id="sp">100%</button><button id="loop">Loop off</button><button id="zo" aria-label="Smaller">−</button><button id="zi" aria-label="Bigger">+</button></div>
@@ -121,10 +121,12 @@ const setZoom=z=>{zoom=Math.min(3,Math.max(.5,z));ls.set('szoom',zoom);size()};$
 addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();toggle()}else if(e.code==='ArrowLeft')$('bk').click();else if(e.code==='ArrowRight')$('fw').click()});
 addEventListener('resize',size);new ResizeObserver(size).observe(view);
 /* ---- open a file ---- */
-async function open_(f,quiet){let sc=null;try{sc=await readScore(f)}catch(e){}if(!sc||!sc.xml){if(!quiet)say('This file has no live score inside it. Ask for a LOOP Score version.');return}
- S=sc;loopStep=0;$('loop').textContent='Loop off';$('loop').classList.remove('on');$('title').textContent=S.title||f.name;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);v.src=url;v.playbackRate=speeds[spi];
- $('empty').style.display='flex';$('empty').firstElementChild.innerHTML='Drawing the score\u2026';await new Promise(r=>setTimeout(r,30));
- try{await build()}catch(e){$('empty').firstElementChild.textContent='Could not draw this score: '+e.message;return}if(!quiet)keep(f)}
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])),note=h=>{$('empty').style.display='flex';$('empty').firstElementChild.innerHTML=h;$('head').style.display='none';strip.innerHTML='';tiles=[]};
+addEventListener('error',e=>{if(!S||!tiles.length)note('<b>Something went wrong.</b><br>'+esc(e.message||'unknown error')+'<br>Please send Claude this message.')});addEventListener('unhandledrejection',e=>{if(!tiles.length&&S)note('<b>Something went wrong.</b><br>'+esc(e.reason&&e.reason.message||e.reason)+'<br>Please send Claude this message.')});
+async function open_(f,quiet){let sc=null;try{sc=await readScore(f)}catch(e){}if(!sc||!sc.xml){if(!quiet)note('<b>No score found inside “'+esc(f.name)+'”.</b><br>If it came from the Photos app, the phone re-saved it and the score was lost.<br>Save the <b>.loopscore</b> file to <b>Files</b>, then press Open and pick it from there.');return}
+ S=sc;loopStep=0;$('loop').textContent='Loop off';$('loop').classList.remove('on');$('title').textContent=S.title||f.name;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f.slice(0,f.size,'video/mp4'));v.src=url;v.playbackRate=speeds[spi];
+ note('Drawing the score\u2026');await new Promise(r=>setTimeout(r,30));
+ try{await Promise.race([build(),new Promise((_,no)=>setTimeout(()=>no(new Error('the drawing engine did not start')),45000))])}catch(e){S=null;note('<b>Could not draw this score.</b><br>'+esc(e.message)+'<br>Please send Claude this message.');return}if(!quiet)keep(f)}
 $('file').onchange=e=>{const f=e.target.files[0];if(f)open_(f);e.target.value=''};
 last().then(f=>{if(f&&!S)open_(f,true)});
 </script></body></html>
