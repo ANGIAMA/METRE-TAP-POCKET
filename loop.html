@@ -20,7 +20,8 @@ header h1{font-size:19px;margin:0;letter-spacing:.06em}header h1 b{color:var(--r
 button,.btn{appearance:none;-webkit-appearance:none;border:1px solid var(--line);background:#1d2330;color:var(--ink);border-radius:11px;padding:8px 12px;font:600 15px/1.2 inherit;font-family:inherit;min-height:44px;min-width:44px;text-align:center;cursor:pointer;touch-action:manipulation}
 button:active{background:#2c3547}button.on{background:var(--red);border-color:var(--red);color:#fff}button:disabled{opacity:.4}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
-#stage{position:relative;background:#000;flex:1 1 44%;min-height:150px;display:flex;align-items:center;justify-content:center}
+#stage{position:relative;background:#000;flex:1 1 44%;min-height:150px;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
+#stage video{transform-origin:0 0;transform:translate(var(--zx,0px),var(--zy,0px)) scale(var(--zz,1))}
 video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:20px;background:#000}
 #msg{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:#fff;color:#111;border-radius:10px;padding:8px 14px;font-weight:600;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92%;text-align:center}
@@ -61,7 +62,7 @@ h2{font-size:15px;margin:4px 0 0}p{margin:0;color:var(--mut);font-size:14px}
  <div id="panel"></div>
  <div id="notes" hidden></div>
 </div>
-<div id="dock"><button id="back" aria-label="Back one bar">◀</button><button id="play">▶ Play</button><button id="fwd" aria-label="On one bar">▶|</button><button id="lp">Loop off</button><button id="fs">Full</button></div>
+<div id="dock"><button id="back" aria-label="Back one bar">◀</button><button id="play">▶ Play</button><button id="fwd" aria-label="On one bar">▶|</button><button id="lp">Loop off</button><button id="zm" aria-label="Zoom the video">Zoom</button><button id="fs">Full</button></div>
 </div>
 <script>
 "use strict";
@@ -327,6 +328,23 @@ async function sendDorico(){const xml=scoreXml(),name=(N_.song.replace(/\.(mp4|m
 {const d=draw;draw=async function(){if(N_&&(view!=='loop'||song!==N_.song)){hush();$('notes').hidden=true}return d()};let w=innerWidth;addEventListener('resize',()=>{if(N_&&!$('notes').hidden&&innerWidth!==w){w=innerWidth;$('paper').textContent='';drawNotes()}})}
 window.__eng=()=>eng;window.__vseeks=()=>vseeks;
 
+
+/* Zoom: the Zoom button steps 1x, 1.5x, 2x, 3x; pinch with two fingers; drag to move the picture */
+(()=>{const st=$('stage'),Z=Object.assign({z:1,fx:.5,fy:.5},ls.get('zoom',{}));let P=new Map(),moved=0,g=null;
+const put=save=>{const W=st.clientWidth,H=st.clientHeight;Z.z=Math.min(4,Math.max(1,Z.z));const r=(v.videoWidth&&v.videoHeight)?v.videoWidth/v.videoHeight:16/9,pw=Math.min(W,H*r)/W,ph=Math.min(H,W/r)/H,cl=(f,s)=>s<1/Z.z?.5:Math.min(.5+s/2-.5/Z.z,Math.max(.5-s/2+.5/Z.z,f));Z.fx=cl(Z.fx,pw);Z.fy=cl(Z.fy,ph);
+ st.style.setProperty('--zz',Z.z);st.style.setProperty('--zx',(W/2-Z.fx*W*Z.z)+'px');st.style.setProperty('--zy',(H/2-Z.fy*H*Z.z)+'px');
+ $('zm').textContent=Z.z>1.01?'Zoom '+(Math.round(Z.z*10)/10)+'\u00d7':'Zoom';$('zm').classList.toggle('on',Z.z>1.01);if(save)ls.set('zoom',Z)};
+$('zm').onclick=()=>{const s=[1,1.5,2,3];Z.z=s[(s.findIndex(x=>x>Z.z-.01&&x<Z.z+.01)+1)%s.length]||1;if(Z.z===1){Z.fx=Z.fy=.5}put(1)};
+const pts=()=>[...P.values()];
+st.addEventListener('pointerdown',e=>{if(e.target.closest('#empty'))return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});if(P.size===1)moved=0;const a=pts();g={z:Z.z,fx:Z.fx,fy:Z.fy,a:a.map(p=>({...p}))}});
+st.addEventListener('pointermove',e=>{if(!P.has(e.pointerId)||!g)return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});const a=pts(),W=st.clientWidth,H=st.clientHeight;
+ if(a.length>=2&&g.a.length>=2){const d=(q)=>Math.hypot(q[0].x-q[1].x,q[0].y-q[1].y),m=q=>({x:(q[0].x+q[1].x)/2,y:(q[0].y+q[1].y)/2}),m0=m(g.a),m1=m(a);moved=99;
+  Z.z=Math.min(4,Math.max(1,g.z*d(a)/Math.max(d(g.a),1)));Z.fx=g.fx-(m1.x-m0.x)/(W*Z.z);Z.fy=g.fy-(m1.y-m0.y)/(H*Z.z);put()}
+ else if(a.length===1&&g.a.length===1){const dx=a[0].x-g.a[0].x,dy=a[0].y-g.a[0].y;moved=Math.max(moved,Math.hypot(dx,dy));if(Z.z>1.01&&moved>8){try{st.setPointerCapture(e.pointerId)}catch(_){}Z.fx=g.fx-dx/(W*Z.z);Z.fy=g.fy-dy/(H*Z.z);put()}}});
+const up=e=>{if(!P.delete(e.pointerId))return;const a=pts();g=a.length?{z:Z.z,fx:Z.fx,fy:Z.fy,a:a.map(p=>({...p}))}:null;if(!a.length)put(1)};
+for(const n of['pointerup','pointercancel'])st.addEventListener(n,up);
+st.addEventListener('click',e=>{if(moved>8){e.stopPropagation();e.preventDefault();moved=0}},true);
+addEventListener('resize',()=>put());v.addEventListener('loadedmetadata',()=>put());new ResizeObserver(()=>put()).observe(st);put()})();
 </script>
 </body>
 </html>
