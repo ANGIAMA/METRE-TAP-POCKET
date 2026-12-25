@@ -40,7 +40,7 @@ body.editing #title{display:none}body.editing #where{flex:1 1 auto;color:#ffd24a
 video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 @media (max-height:430px){#top{min-height:30px;padding:2px 10px}.dock{padding:4px 8px 6px;gap:5px}button,label.b{min-height:38px;padding:4px 10px}}
 </style></head><body>
-<div id="top"><div id="title">LOOP Score</div><div id="where"></div><label class="b" style="display:inline-flex;align-items:center">Open<input id="file" type="file" hidden></label></div>
+<div id="top"><a class="b" id="toLoop" href="loop.html" style="display:inline-flex;align-items:center;text-decoration:none;font-weight:600;color:#fff;background:#1b2233;border:1px solid #2f3a55;border-radius:10px;min-height:44px;padding:0 12px">◀ LOOP</a><div id="title">LOOP Score</div><div id="where"></div><label class="b" style="display:inline-flex;align-items:center">Open<input id="file" type="file" hidden></label></div>
 <div id="view"><div id="strip"><div id="cur"></div></div><div id="lp"></div><div id="head"></div>
  <div id="empty"><div><b>Open a score</b><br>Press Open and choose a <b>.loopscore</b> file from Files.<br>The score is drawn live, so it stays sharp, scrolls with the music and can be corrected.</div></div></div>
 <div id="dock" class="dock">
@@ -240,7 +240,7 @@ async function open_(f,quiet){let sc=null;try{sc=await readScore(f)}catch(e){}
  loopStep=0;$('loop').textContent='Loop off';$('loop').classList.remove('on');$('title').textContent=S.title||f.name;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f.slice(0,f.size,'video/mp4'));v.src=url;v.playbackRate=speeds[spi];
  note('Drawing the score\u2026');await new Promise(r=>setTimeout(r,30));
  try{await Promise.race([build(),new Promise((_,no)=>setTimeout(()=>no(new Error('the drawing engine did not start')),45000))])}catch(e){S=null;note('<b>Could not draw this score.</b><br>'+esc(e.message)+'<br>Please send Claude this message.');return}
- if(kept)say('Your corrections to this song were brought back');if(!quiet)dput('last',f)}
+ if(kept)say('Your corrections to this song were brought back');if(!quiet){try{dput('last',{name:f.name,buf:await f.arrayBuffer()})}catch(e){}}}
 $('file').onchange=e=>{const f=e.target.files[0];if(f)open_(f);e.target.value=''};
-dget('last').then(f=>{if(f&&!S)open_(f,true)});
+dget('last').then(async f=>{if(f&&f.buf)f=new File([f.buf],f.name||'song.loopscore');if(f&&!S){await open_(f,true);const m=/[#&]t=([\d.]+)/.exec(location.hash);if(m&&S){try{seek(+m[1])}catch(e){}history.replaceState(null,'',location.pathname)}}});
 </script></body></html>

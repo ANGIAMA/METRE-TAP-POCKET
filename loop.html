@@ -52,7 +52,7 @@ h2{font-size:15px;margin:4px 0 0}p{margin:0;color:var(--mut);font-size:14px}
 </head>
 <body>
 <div id="app">
-<header><h1><b>●</b> LOOP</h1><div id="title">No video open</div><button id="songs">Songs</button><label class="btn" for="file" style="line-height:26px">Add MP4s</label><input type="file" id="file" multiple accept="video/mp4,video/quicktime,video/*,.mp4,.m4v,.mov"></header>
+<header><h1><b>●</b> LOOP</h1><div id="title">No video open</div><button id="toScore" style="display:none">Score</button><button id="songs">Songs</button><label class="btn" for="file" style="line-height:26px">Add songs</label><input type="file" id="file" multiple></header>
 <div id="main">
  <div id="left">
   <div id="stage"><video id="v" playsinline webkit-playsinline preload="auto"></video>
@@ -79,13 +79,16 @@ let mem=[];                                           // if the device refuses s
 async function names(){let k=[];try{k=await tx('readonly',s=>s.getAllKeys())}catch(e){}return [...new Set([...k,...mem.map(m=>m.name)])].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))}
 async function barsIn(f){                              // our videos carry their bars at the very end of the file
  try{const n=Math.min(f.size,131072),b=new Uint8Array(await f.slice(f.size-n).arrayBuffer());const s=new TextDecoder('latin1').decode(b),i=s.lastIndexOf('OROHBARS');if(i<0)return null;return JSON.parse(new TextDecoder().decode(b.slice(i+8)))}catch(e){return null}}
-async function add(files){files=[...files];if(!files.length)return;let one;for(const f of files){say('Adding '+f.name);const m=await barsIn(f),r={name:f.name,blob:f,bars:m};try{r.blob=await f.arrayBuffer();await tx('readwrite',s=>s.put(r))}catch(e){r.blob=f;mem=mem.filter(x=>x.name!==f.name);mem.push(r)}one=one||f.name}
+async function hasScore(f){try{const n=Math.min(f.size,6*1048576),b=new Uint8Array(await f.slice(f.size-n).arrayBuffer());return new TextDecoder('latin1').decode(b).lastIndexOf('OROHSCORE')>=0}catch(e){return false}}
+async function toScore(){let r=mem.find(m=>m.name===song);if(!r)r=await tx('readonly',s=>s.get(song));if(!r)return;say('Opening the score…');const f={name:song,buf:r.blob instanceof ArrayBuffer?r.blob:await r.blob.arrayBuffer()};
+ try{await new Promise((ok,no)=>{const q=indexedDB.open('loopscore',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onerror=()=>no(q.error);q.onsuccess=()=>{const t=q.result.transaction('f','readwrite');t.objectStore('f').put(f,'last');t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error)}});location.href='score.html#from=loop&t='+(v.currentTime||0).toFixed(2)}catch(e){say('Could not pass the song across. Open it from Files in LOOP Score instead.')}}
+async function add(files){files=[...files];if(!files.length)return;let one;for(const f of files){say('Adding '+f.name);const m=await barsIn(f),r={name:f.name,blob:f,bars:m,score:await hasScore(f)};try{r.blob=await f.arrayBuffer();await tx('readwrite',s=>s.put(r))}catch(e){r.blob=f;mem=mem.filter(x=>x.name!==f.name);mem.push(r)}one=one||f.name}
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  if(files.length===1)open_(one);else{view='songs';draw();say(files.length+' videos added')}}
 async function open_(n){let r=mem.find(m=>m.name===n);if(!r)r=await tx('readonly',s=>s.get(n));if(!r)return say('That video is no longer here');
- v.pause();if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(new Blob([r.blob],{type:'video/mp4'}));song=n;v.src=url;v.load();$('empty').style.display='none';$('title').textContent=n.replace(/\.(mp4|m4v|mov)$/i,'');
+ v.pause();if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(new Blob([r.blob],{type:'video/mp4'}));song=n;v.src=url;v.load();$('empty').style.display='none';$('title').textContent=n.replace(/\.(mp4|m4v|mov|loopscore)$/i,'');$('toScore').style.display=r.score?'':'none';
  map=r.bars||ls.get('map:'+n,null);const p=ls.get('last:'+n,null);L=p?{a:p.a,b:p.b,on:false}:{a:0,b:0,on:false};first=p?p.f||0:0;last=p?p.l||0:0;speed=1;view='loop';taps=null;draw();ls.set('song',n)}
-async function drop(n){if(!confirm('Remove "'+n+'" from LOOP? Your original file is not touched.'))return;mem=mem.filter(m=>m.name!==n);try{await tx('readwrite',s=>s.delete(n))}catch(e){}if(song===n){song=null;v.removeAttribute('src');v.load();$('empty').style.display='';$('title').textContent='No video open'}draw()}
+async function drop(n){if(!confirm('Remove "'+n+'" from LOOP? Your original file is not touched.'))return;mem=mem.filter(m=>m.name!==n);try{await tx('readwrite',s=>s.delete(n))}catch(e){}if(song===n){song=null;v.removeAttribute('src');v.load();$('empty').style.display='';$('title').textContent='No video open';$('toScore').style.display='none'}draw()}
 /* ---- bars ---- */
 const nb=()=>map?map.t.length-1:0,barAt=t=>{const T=map.t;let i=0;while(i<T.length-2&&t>=T[i+1]-.02)i++;return i};
 const num=i=>(map.first||1)+i;
@@ -120,7 +123,7 @@ function tapDone(){const p=(taps||[]).filter((t,i,a)=>!i||t-a[i-1]>.2);taps=null
  const n=p.length-1,g=(p[n]-p[0])/n,T=[p[0]];for(let i=1;i<=n;i++)T.push(p[i]);while(T[T.length-1]+g<(v.duration||0))T.push(T[T.length-1]+g);map={t:T.map(x=>+x.toFixed(3)),s:[[0,'All bars']]};ls.set('map:'+song,map);draw();say('Bars made: tap one to loop it')}
 /* ---- screen ---- */
 async function draw(){const P=$('panel');P.textContent='';
- if(view==='songs'){const N=await names();P.textContent='';P.append(el('h2',{textContent:'Songs in this app'}));if(!N.length)P.append(el('p',{textContent:'None yet. Press Add MP4s. On the iPad choose Browse, then Dropbox, iCloud Drive or Downloads. You can pick several at once.'}));
+ if(view==='songs'){const N=await names();P.textContent='';P.append(el('h2',{textContent:'Songs in this app'}));if(!N.length)P.append(el('p',{textContent:'None yet. Press Add songs. On the iPad choose Browse, then Dropbox, iCloud Drive or Downloads. You can pick several at once.'}));
   for(const n of N)P.append(el('div',{className:'song'},el('button',{textContent:n.replace(/\.(mp4|m4v|mov)$/i,''),onclick:()=>open_(n)}),el('button',{textContent:'✕',ariaLabel:'Remove '+n,onclick:()=>drop(n)})));return}
  if(!song)return;
  P.append(el('div',{className:'row'},el('div',{id:'now',className:'grow'})));
@@ -147,7 +150,7 @@ function paint(){$('play').textContent=v.paused&&!hold?'▶ Play':'❚❚ Pause'
 (function frame(){const d=v.duration||0;if(d)$('hd').style.left=v.currentTime/d*100+'%';if(map&&view==='loop'){const b=v.currentTime<map.t[0]-.05?-1:barAt(v.currentTime);if(b!==lit){const o=$('b'+lit),w=$('b'+b);o&&o.classList.remove('cur');w&&w.classList.add('cur');lit=b}}watch();requestAnimationFrame(frame)})();
 /* ---- controls ---- */
 $('file').onchange=e=>{const f=[...e.target.files];e.target.value='';add(f)};
-$('songs').onclick=()=>{view=view==='songs'&&song?'loop':'songs';draw().then(paint)};$('play').onclick=toggle;$('lp').onclick=loopBtn;$('back').onclick=()=>step(-1);$('fwd').onclick=()=>step(1);v.onclick=toggle;
+$('toScore').onclick=toScore;$('songs').onclick=()=>{view=view==='songs'&&song?'loop':'songs';draw().then(paint)};$('play').onclick=toggle;$('lp').onclick=loopBtn;$('back').onclick=()=>step(-1);$('fwd').onclick=()=>step(1);v.onclick=toggle;
 $('fs').onclick=()=>{const on=document.body.classList.toggle('full');$('fs').textContent=on?'Exit':'Full';const r=document.documentElement;try{if(on)(r.requestFullscreen||r.webkitRequestFullscreen||(()=>{})).call(r);else if(document.fullscreenElement||document.webkitFullscreenElement)(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}};
 for(const e of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(e,()=>{if(!(document.fullscreenElement||document.webkitFullscreenElement)){document.body.classList.remove('full');$('fs').textContent='Full'}});
 $('pos').addEventListener('pointerdown',e=>{const go=x=>{const r=$('pos').getBoundingClientRect(),d=v.duration||0;if(!d)return;const t=Math.max(0,Math.min(d-.05,(x-r.left)/r.width*d));if(L.on&&(t<L.a||t>=L.b)){L.on=false;say('Loop off');paint()}v.currentTime=t};go(e.clientX);const m=q=>go(q.clientX),u=()=>{removeEventListener('pointermove',m);removeEventListener('pointerup',u);removeEventListener('pointercancel',u)};addEventListener('pointermove',m);addEventListener('pointerup',u);addEventListener('pointercancel',u)});
