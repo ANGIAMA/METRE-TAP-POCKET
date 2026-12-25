@@ -40,7 +40,7 @@ body.editing #title{display:none}body.editing #where{flex:1 1 auto;color:#ffd24a
 video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 @media (max-height:430px){#top{min-height:30px;padding:2px 10px}.dock{padding:4px 8px 6px;gap:5px}button,label.b{min-height:38px;padding:4px 10px}}
 </style></head><body>
-<div id="top"><a class="b" id="toLoop" href="loop.html" style="display:inline-flex;align-items:center;text-decoration:none;font-weight:600;color:#fff;background:#1b2233;border:1px solid #2f3a55;border-radius:10px;min-height:44px;padding:0 12px">◀ LOOP</a><div id="title">LOOP Score</div><div id="where"></div><label class="b" style="display:inline-flex;align-items:center">Open<input id="file" type="file" hidden></label></div>
+<div id="top"><a class="b" id="toLoop" href="loop.html" style="display:inline-flex;align-items:center;text-decoration:none;font-weight:600;color:#fff;background:#1b2233;border:1px solid #2f3a55;border-radius:10px;min-height:44px;padding:0 12px">◀ LOOP</a><div id="title">LOOP Score</div><div id="where"></div><button id="snd" aria-label="What you hear">♪ Recording</button><label class="b" style="display:inline-flex;align-items:center">Open<input id="file" type="file" hidden></label></div>
 <div id="view"><div id="strip"><div id="cur"></div></div><div id="lp"></div><div id="head"></div>
  <div id="empty"><div><b>Open a score</b><br>Press Open and choose a <b>.loopscore</b> file from Files.<br>The score is drawn live, so it stays sharp, scrolls with the music and can be corrected.</div></div></div>
 <div id="dock" class="dock">
@@ -241,6 +241,21 @@ async function open_(f,quiet){let sc=null;try{sc=await readScore(f)}catch(e){}
  note('Drawing the score\u2026');await new Promise(r=>setTimeout(r,30));
  try{await Promise.race([build(),new Promise((_,no)=>setTimeout(()=>no(new Error('the drawing engine did not start')),45000))])}catch(e){S=null;note('<b>Could not draw this score.</b><br>'+esc(e.message)+'<br>Please send Claude this message.');return}
  if(kept)say('Your corrections to this song were brought back');if(!quiet){try{dput('last',{name:f.name,buf:await f.arrayBuffer()})}catch(e){}}}
+/* ---- hearing the written notes instead of (or with) the recording ---- */
+let out=null,snd=ls.get('snd',0),voices=[],schedT=-1,played=0;const SN=['\u266a Recording','\u266a My notes','\u266a Both'];
+const audio=()=>{try{if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;ac=new C()}if(!out){out=ac.createGain();out.gain.value=.9;out.connect(ac.destination)}if(ac.state!=='running')ac.resume()}catch(e){}return ac};
+const hush=()=>{for(const o of voices){try{o.stop()}catch(e){}}voices=[]};
+function voice(m,ty,at,dur){const x=ty==='x',hz=440*Math.pow(2,(m-69)/12),g=ac.createGain(),f=ac.createBiquadFilter();if(x)dur=.07;dur=Math.max(.06,dur);
+ f.type='lowpass';f.frequency.setValueAtTime(x?700:2200,at);f.frequency.exponentialRampToValueAtTime(x?250:700,at+Math.min(dur,.35));
+ g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(x?.22:.3,at+.008);g.gain.setTargetAtTime(x?0:.2,at+.03,x?.02:.3);g.gain.setTargetAtTime(0,at+Math.max(.04,dur-.02),.02);
+ f.connect(g);g.connect(out);for(const w of ['sawtooth','sine']){const o=ac.createOscillator();o.type=w;o.frequency.value=hz;o.connect(f);o.start(at);o.stop(at+dur+.15);voices.push(o);o.onended=()=>{const i=voices.indexOf(o);if(i>=0)voices.splice(i,1)}}played++}
+function pump(){if(!S||!ac||!snd||v.paused||v.seeking||ac.state!=='running'){if(voices.length&&(v.paused||!snd))hush();schedT=-1;return}
+ const t=now(),r=v.playbackRate||1,hz=t+.2*r;if(schedT<0||schedT>hz+.3||schedT<t-.3){hush();schedT=t-.09}
+ for(const e of EV){const a=T(e[0]);if(a>=schedT&&a<hz){const at=ac.currentTime+Math.max(0,(a-t)/r),d=(T(e[0]+e[1])-a)/r;for(const m of e[2])voice(m,e[3],at,d)}}schedT=hz}
+setInterval(pump,30);
+const setSnd=n=>{snd=n;ls.set('snd',n);$('snd').textContent=SN[n];$('snd').classList.toggle('on',n>0);v.muted=n===1;if(!n)hush()};
+$('snd').onclick=()=>{setSnd((snd+1)%3);if(snd)audio();say(['You hear the recording','You hear only the written notes, as you have edited them','You hear the recording and the written notes together'][snd])};
+for(const ev of ['pointerdown','touchend','click'])document.addEventListener(ev,()=>{if(snd)audio()},true);setSnd(snd);
 $('file').onchange=e=>{const f=e.target.files[0];if(f)open_(f);e.target.value=''};
 dget('last').then(async f=>{if(f&&f.buf)f=new File([f.buf],f.name||'song.loopscore');if(f&&!S){await open_(f,true);const m=/[#&]t=([\d.]+)/.exec(location.hash);if(m&&S){try{seek(+m[1])}catch(e){}history.replaceState(null,'',location.pathname)}}});
 </script></body></html>
