@@ -49,7 +49,7 @@ video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
  <button id="eDone" class="ed">Done</button><button id="ePlay">Play</button>
  <button id="eUp" aria-label="Up a semitone">▲</button><button id="eDn" aria-label="Down a semitone">▼</button><button id="eOu" aria-label="Up an octave">8▲</button><button id="eOd" aria-label="Down an octave">8▼</button>
  <button id="eEa" aria-label="Move earlier">◀ Move</button><button id="eLa" aria-label="Move later">Move ▶</button><button id="eSh">Shorter</button><button id="eLo">Longer</button>
- <button id="eAdd">Add</button><button id="eDel">Delete</button><button id="eGh">Ghost ×</button><button id="eUn">Undo</button><button id="eRe">Redo</button><button id="eSave" class="ed">Save</button></div>
+ <button id="eRn" aria-label="Repeat the note">R note</button><button id="eRb" aria-label="Repeat the bar">R bar</button><button id="eAdd">Add</button><button id="eDel">Delete</button><button id="eGh">Ghost ×</button><button id="eUn">Undo</button><button id="eRe">Redo</button><button id="eSave" class="ed">Save</button></div>
 <div id="sheet"><div class="box"><b id="shT">Save your corrections</b><p id="shP"></p>
  <button id="sDor">Dorico file (MusicXML)</button><button id="sLoop">.loopscore with my corrections</button><button id="sList">Copy the list of changed bars</button><button id="sRev">Go back to the original</button><button id="sClose">Close</button></div></div>
 <div id="msg"></div><video id="v" playsinline webkit-playsinline preload="auto"></video>
@@ -169,7 +169,7 @@ const LEN={1:'semiquaver',2:'quaver',3:'dotted quaver',4:'crotchet',6:'dotted cr
 function paintCur(){const c=$('cur');if(!editing||!sel||sel.e||!PCS.length){c.style.display='none';return}let p=PCS[0],q=null;for(const e of PCS){if(e.slot<=sel.slot)p=e;else{q=e;break}}
  const X=p.X+(q&&sel.slot>p.slot?(q.X-p.X)*(sel.slot-p.slot)/(q.slot-p.slot):0);c.style.display='block';c.style.left=(X*k)+'px'}
 function paintSel(){strip.querySelectorAll('.sel').forEach(e=>e.classList.remove('sel'));if(editing&&sel&&sel.e)for(const p of PCS)if(p.e===sel.e){const el=document.getElementById(p.id);if(el)el.classList.add('sel')}
- paintCur();const has=!!(sel&&sel.e);for(const id of['eUp','eDn','eOu','eOd','eEa','eLa','eSh','eLo','eDel','eGh'])$(id).disabled=!has;$('eAdd').disabled=!sel;$('eUn').disabled=!undo.length;$('eRe').disabled=!redo.length;
+ paintCur();const has=!!(sel&&sel.e);for(const id of['eUp','eDn','eOu','eOd','eEa','eLa','eSh','eLo','eDel','eGh','eRn'])$(id).disabled=!has;$('eAdd').disabled=!sel;$('eUn').disabled=!undo.length;$('eRe').disabled=!redo.length;
  if(editing)$('where').textContent=!sel?'Tap a note, or an empty spot':sel.e?posTxt(sel.e[0])+' \u00b7 '+(sel.e[3]==='x'?'ghost':nmo(sel.e[2][0]))+' \u00b7 '+(LEN[sel.e[1]]||sel.e[1]+' semiquavers'):posTxt(sel.slot)+' \u00b7 empty'}
 function hit(cx){const gx=(cx-view.getBoundingClientRect().left-(lastX||0))/k;if(!PCS.length)return;
  let nt=null,nd=1e9;for(const p of PCS)if(!p.r){const d=Math.abs(p.X-gx);if(d<nd){nd=d;nt=p}}
@@ -189,6 +189,14 @@ const del=()=>act(()=>{const e=sel.e;EV.splice(idx(),1);sel={slot:e[0]}});
 const ghost=()=>act(()=>{sel.e[3]=sel.e[3]==='x'?'n':'x'});
 const add=()=>act(()=>{const s=sel.e?sel.e[0]+sel.e[1]:sel.slot;if(s>=total())return false;if(EV.some(e=>e[0]===s)){say('No room: shorten or move a note first');return false}const cov=EV.find(e=>e[0]<s&&s<e[0]+e[1]);if(cov)cov[1]=s-cov[0];
  const nx=EV.find(e=>e[0]>s),pv=[...EV].reverse().find(e=>e[0]<s),m=sel.e?sel.e[2][0]:pv?pv[2][0]:40,e=[s,Math.max(1,Math.min(2,(nx?nx[0]:total())-s)),[m],'n',uid++];EV.push(e);sel={e};tone(m)});
+/* R: repeat the chosen note straight after itself, or copy the whole bar onto the next bar */
+const repNote=()=>act(()=>{const o=sel.e,s=o[0]+o[1],nx=EV[idx()+1],room=(nx?nx[0]:total())-s;if(s>=total()||room<1){say('No room: the next note is in the way');return false}const e=[s,Math.min(o[1],room),[o[2][0]],o[3],uid++];EV.push(e);sel={e};if(e[3]!=='x')tone(e[2][0])});
+const repBar=()=>{if(!S)return;if(!sel)sel={slot:B[barAt(v.currentTime)].q};act(()=>{const bi=barOf(sel.e?sel.e[0]:sel.slot);if(bi>=B.length-1){say('This is the last bar');return false}const a=B[bi],d=B[bi+1],d0=d.q,d1=d.q+d.n*4,rel=(sel.e?sel.e[0]:sel.slot)-a.q;
+ const src=EV.filter(e=>e[0]>=a.q&&e[0]<a.q+a.n*4).map(e=>[e[0]-a.q,Math.min(e[1],a.q+a.n*4-e[0]),e[2][0],e[3]]).filter(e=>e[0]<d.n*4);
+ EV=EV.filter(e=>!(e[0]>=d0&&e[0]<d1));let pick=null;for(const c of src){const e=[d0+c[0],Math.min(c[1],d1-d0-c[0]),[c[2]],c[3],uid++];EV.push(e);if(c[0]===rel)pick=e}
+ EV.sort((x,y)=>x[0]-y[0]);const first=EV.find(e=>e[0]>=d0&&e[0]<d1);for(const e of EV)if(e[0]<d0&&e[0]+e[1]>d0)e[1]=(first&&first[0]===d0)?d0-e[0]:Math.min(e[1],(first?first[0]:d1)-e[0]);
+ sel=pick?{e:pick}:{slot:Math.min(d0+rel,d1-1)};say('Bar '+(bi+1)+' copied onto bar '+(bi+2));seek(BT[bi+1])})};
+$('eRn').onclick=repNote;$('eRb').onclick=repBar;
 async function restore(str){EV=JSON.parse(str).map(e=>[e[0],e[1],e[2],e[3],uid++]);sel=null;await build();paintSel();keepEdits()}
 $('eUn').onclick=()=>{if(!undo.length)return;redo.push(snap());restore(undo.pop())};$('eRe').onclick=()=>{if(!redo.length)return;undo.push(snap());restore(redo.pop())};
 $('eUp').onclick=()=>pitch(1);$('eDn').onclick=()=>pitch(-1);$('eOu').onclick=()=>pitch(12);$('eOd').onclick=()=>pitch(-12);$('eEa').onclick=()=>move(-1);$('eLa').onclick=()=>move(1);$('eSh').onclick=()=>len(-1);$('eLo').onclick=()=>len(1);$('eDel').onclick=del;$('eGh').onclick=ghost;$('eAdd').onclick=add;
@@ -217,7 +225,7 @@ $('sRev').onclick=()=>{if(!confirm('Throw away all your corrections to this song
 addEventListener('keydown',e=>{if($('sheet').style.display==='flex')return;const K=e.key;if(e.code==='Space'){e.preventDefault();toggle()}else if(!editing){if(K==='ArrowLeft')$('bk').click();else if(K==='ArrowRight')$('fw').click()}
  else if((e.metaKey||e.ctrlKey)&&K.toLowerCase()==='z'){e.preventDefault();(e.shiftKey?$('eRe'):$('eUn')).click()}
  else if(sel&&sel.e){if(K==='ArrowUp'){e.preventDefault();pitch(e.shiftKey?12:1)}else if(K==='ArrowDown'){e.preventDefault();pitch(e.shiftKey?-12:-1)}else if(K==='ArrowLeft'){const i=idx();if(e.altKey)move(-1);else if(i>0){sel={e:EV[i-1]};paintSel()}}else if(K==='ArrowRight'){const i=idx();if(e.altKey)move(1);else if(i<EV.length-1){sel={e:EV[i+1]};paintSel()}}
-  else if(K==='Backspace'||K==='Delete'){e.preventDefault();del()}else if(K==='+'||K==='=')len(1);else if(K==='-')len(-1);else if(K.toLowerCase()==='x')ghost();else if(K.toLowerCase()==='a')add()}else if(sel&&K.toLowerCase()==='a')add()});
+  else if(K==='Backspace'||K==='Delete'){e.preventDefault();del()}else if(K==='+'||K==='=')len(1);else if(K==='-')len(-1);else if(K==='R')repBar();else if(K==='r')repNote();else if(K.toLowerCase()==='x')ghost();else if(K.toLowerCase()==='a')add()}else if(K==='R')repBar();else if(sel&&K.toLowerCase()==='a')add()});
 addEventListener('resize',size);new ResizeObserver(size).observe(view);
 /* ---- open a file ---- */
 const note=h=>{$('empty').style.display='flex';$('empty').firstElementChild.innerHTML=h;$('head').style.display='none';strip.querySelectorAll('.tile').forEach(e=>e.remove());tiles=[];PCS=[];A=[]};
