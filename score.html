@@ -12,7 +12,8 @@ body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(saf
 #where{white-space:nowrap;color:#cfd3dc;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
 #view{position:relative;flex:1 1 auto;overflow:hidden;touch-action:none;cursor:grab}
 #strip{position:absolute;left:0;top:0;height:100%}
-#strip .tile{position:absolute}
+#strip .tile{position:absolute;clip-path:inset(0 -3px 0 0)}
+#strip g.mNum{display:none}
 #strip svg{display:block;overflow:visible;color:#fff;fill:currentColor}
 #strip .lb{font:700 300px Helvetica,Arial,sans-serif;fill:currentColor;stroke:none;text-anchor:middle}
 #strip .ch{font:500 430px Helvetica,Arial,sans-serif;fill:currentColor;stroke:none}
@@ -118,8 +119,8 @@ function renderChunk(c){const P=[];for(let bi=c*CH;bi<Math.min(B.length,c*CH+CH)
  const g=mk('g',{fill:'currentColor',stroke:'none'});pm.append(g);const pcs=[];
  P.forEach((bp,j)=>{const bi=c*CH+j,m=M[j],b=B[bi];let top=m.y0;
   for(const e of bp){const el=root.querySelector('#'+CSS.escape(e.id)),p=el&&tr(el.querySelector('.notehead use')||el.querySelector('use'));e.x=p?p[0]+(e.r?60:95):m.x0+260+(m.x1-m.x0-260)*e.a/(b.n*4);e.y=p?p[1]:(m.y0+m.y1)/2;e.c=c;if(!e.r)top=Math.min(top,e.y);pcs.push(e)}
-  g.append(mk('text',{class:'mn',x:m.x0+40,y:m.y0-110},bi+1));
-  if(b.L){g.append(mk('rect',{x:m.x0+30,y:m.y0-1330,width:470,height:500,fill:'none',stroke:'currentColor','stroke-width':22}));g.append(mk('text',{class:'sn',x:m.x0+265,y:m.y0-940,'text-anchor':'middle'},b.L));if(b.name)g.append(mk('text',{class:'sn',x:m.x0+600,y:m.y0-940},b.name))}
+  const bx=(j===0&&c)?a0+25:m.x0+40;g.append(mk('text',{class:'mn',x:bx,y:m.y0-110},bi+1));
+  if(b.L){const sx=bx-10;g.append(mk('rect',{x:sx,y:m.y0-1330,width:470,height:500,fill:'none',stroke:'currentColor','stroke-width':22}));g.append(mk('text',{class:'sn',x:sx+235,y:m.y0-940,'text-anchor':'middle'},b.L));if(b.name)g.append(mk('text',{class:'sn',x:sx+570,y:m.y0-940},b.name))}
   for(const cs of S.ch||[]){if(cs[0]<b.q||cs[0]>=b.q+b.n*4)continue;let x=m.x0+260;for(const e of bp)if(e.slot<=cs[0])x=e.x+(cs[0]>e.slot?(cs[0]-e.slot)*110:0)-90;g.append(mk('text',{class:'ch',x,y:Math.min(m.y0-330,top-420)},String(cs[1]).replace(/b/g,'\u266d').replace(/#/g,'\u266f')))}
   for(const e of bp){if(e.r)continue;const w=e.e[2][0]+12;if(!e.ts&&e.e[3]!=='x'&&(w<=40||w>=60))g.append(mk('text',{class:'lb',x:e.x,y:w<=40?Math.max(e.y+470,m.y1+560):m.y1+560},nm(e.e[2][0])));
    const dn=e.y>(m.y0+m.y1)/2?1:-1; /* a tie that leaves or enters this group of bars is drawn by hand */
