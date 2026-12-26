@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="EAR LINK">
+<link rel="apple-touch-icon" href="../icon-180.png"><link rel="icon" href="../icon-192.png">
+<title>EAR LINK</title>
+<style>
+:root{--bg:#0b0d12;--card:#151922;--line:#2a3140;--ink:#eef1f6;--mut:#9aa3b5;--red:#e22d2d}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 24px) env(safe-area-inset-left)}
+#app{max-width:1240px;margin:auto}
+header{display:flex;gap:10px;align-items:center;padding:8px 12px}
+h1{font-size:19px;margin:0;letter-spacing:.06em;white-space:nowrap}h1 b{color:var(--red)}
+h2{font-size:16px;margin:0}p{margin:0;color:var(--mut);font-size:14px}
+button{appearance:none;-webkit-appearance:none;border:1px solid var(--line);background:#1d2330;color:var(--ink);border-radius:11px;padding:8px 11px;font:600 15px/1.2 inherit;font-family:inherit;min-height:44px;min-width:44px;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:active{background:#2c3547}button.on{background:var(--red);border-color:var(--red);color:#fff}button:disabled{opacity:.4}
+button.go{background:var(--ink);color:#111;border-color:var(--ink)}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+input,select,textarea{font:16px/1.4 inherit;font-family:inherit;color:var(--ink);background:#10141c;border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;min-width:0}
+textarea{width:100%;min-height:84px;resize:vertical}
+[hidden]{display:none!important}
+.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.grow{flex:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+#cols{display:flex;flex-direction:column}
+#left{position:sticky;top:0;z-index:5;background:var(--bg);padding-bottom:8px;border-bottom:1px solid var(--line)}
+#stage{position:relative;width:100%;aspect-ratio:16/9;min-height:200px;background:#000}
+#stage.short{aspect-ratio:auto;height:36vh}.mus #stage.short{height:max(200px,25vh)}
+#stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--mut)}
+#dock{display:flex;gap:6px;padding:8px 12px 0;flex-wrap:wrap}#dock button{flex:1;padding:8px 4px}#play{flex:1.8!important}
+#speeds{display:flex;gap:6px;width:100%}
+#right{padding:12px;display:flex;flex-direction:column;gap:12px}
+#msg{position:fixed;z-index:20;left:50%;bottom:calc(env(safe-area-inset-bottom) + 16px);transform:translateX(-50%);background:#fff;color:#111;border-radius:10px;padding:10px 14px;font-weight:600;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;width:max-content;max-width:92%;text-align:center}#msg.show{opacity:1}
+#err{margin:8px 12px 0;padding:10px 12px;background:#3a1717;border-radius:10px;font-size:14px}
+.note{border-top:1px solid var(--line);padding-top:10px;display:flex;gap:9px;align-items:flex-start}
+.note .tx{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}.note .tg{font-size:13px;color:var(--mut);display:block}
+.note button{font-variant-numeric:tabular-nums}
+#pulse{display:flex;align-items:center;gap:12px;min-height:40px}#barno{font-size:22px;font-weight:800;min-width:84px;font-variant-numeric:tabular-nums}
+#dots{display:flex;gap:7px;flex-wrap:wrap}#dots i{width:15px;height:15px;border-radius:50%;background:#333b4b}#dots i.on{background:#fff}#dots i:first-child.on{background:var(--red)}
+#tap{min-height:58px;flex:2;font-size:17px}#one{min-height:58px;flex:2;font-size:17px}
+#kwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px}
+#keys{position:relative;height:138px;width:880px}
+#keys button{position:absolute;top:0;min-width:0;min-height:0;padding:0 0 6px;border-radius:0 0 6px 6px;display:flex;align-items:flex-end;justify-content:center;font-size:12px;touch-action:pan-x}
+#keys .w{height:132px;background:#f3f4f7;color:#444;border-color:#8b93a3}#keys .b{height:82px;background:#14171e;color:#bbb;z-index:2;border-color:#000;font-size:10px}
+#keys .sc{background:#a9cdf5;color:#111}#keys .b.sc{background:#3c74b4;color:#fff}#keys .on{background:var(--red);color:#fff}
+.chips{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.chips button{padding:6px 2px;min-width:0}
+#cname{font-size:26px;font-weight:800;min-width:86px}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border-left:2px solid var(--mut)}
+#grid button{position:relative;border-radius:0;border:0;border-right:2px solid var(--mut);border-bottom:1px solid var(--line);background:transparent;min-height:64px;padding:18px 3px 6px;font-size:16px;overflow-wrap:anywhere;min-width:0}
+#grid small{position:absolute;left:5px;top:3px;font-size:12px;color:var(--mut);font-weight:500}#grid .sel{background:#263149}#grid .cur{box-shadow:inset 0 0 0 3px var(--red)}#grid .none{color:#59637a}
+.why{border-top:1px solid var(--line);padding-top:10px}.why b{font-size:18px}.why .rn{color:#a9cdf5;font-weight:700;margin-left:8px}.why div{margin-top:3px}.why button{margin-top:6px}
+.clip{display:flex;gap:7px}.clip button:first-child{flex:1;text-align:left;font-weight:500;overflow-wrap:anywhere}
+footer{padding:14px;font-size:13px;color:var(--mut)}a{color:#a9cdf5}
+#mode{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+@media (max-height:520px){#left{position:static}}
+@media (min-width:900px){#cols{flex-direction:row;align-items:flex-start}#left{flex:1.2;border:0;max-width:60%}#right{flex:1;min-width:0;padding-top:0}#stage.short,.mus #stage.short{height:62vh}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<header><h1><b>●</b> EAR LINK</h1><span class="grow"></span><button id="bClips">My clips</button></header>
+<form id="f" class="row" style="padding:0 12px 8px;flex-wrap:nowrap"><input id="url" class="grow" type="text" inputmode="url" autocomplete="off" placeholder="Paste a YouTube link" aria-label="YouTube link"><button class="go">Open</button></form>
+<div id="err" role="alert" hidden></div>
+<section id="clips" class="card" style="margin:0 12px 10px" hidden><h2>My clips</h2><div id="clipList" style="display:flex;flex-direction:column;gap:7px"></div>
+<div class="row"><button id="bSave">Save backup</button><button id="bOpen">Open backup</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+<p>Notes and chords are kept on this device only. Save a backup to move them to another one.</p></section>
+<div id="cols">
+<div id="left">
+<div id="stage"><div id="player"></div><div id="empty">Paste a YouTube link above and press Open.</div></div>
+<div id="dock"><button id="b5" aria-label="Back 5 seconds">−5s</button><button id="play" class="go">Play</button><button id="f5" aria-label="Forward 5 seconds">+5s</button><button id="lp" aria-pressed="false">Loop off</button>
+<div id="speeds" role="group" aria-label="Speed"></div></div>
+</div>
+<div id="right">
+<input id="name" type="text" placeholder="Name this clip" aria-label="Name this clip">
+<div id="mode"><button id="mInfo">Information</button><button id="mMusic">Music</button></div>
+
+<section class="card"><h2>Loop a section</h2><div class="row"><button id="la">Start here</button><button id="lb">End here</button><span id="lt" class="grow" style="text-align:right;font-variant-numeric:tabular-nums"></span></div>
+<div class="row"><span style="font-size:14px;color:var(--mut)">Start</span><button id="am" aria-label="Loop start earlier">−</button><button id="ap" aria-label="Loop start later">+</button><span style="font-size:14px;color:var(--mut)">End</span><button id="bm" aria-label="Loop end earlier">−</button><button id="bp" aria-label="Loop end later">+</button></div></section>
+
+<div id="info" style="display:flex;flex-direction:column;gap:12px">
+<section class="card"><h2>Notes</h2>
+<button id="nNow" class="go">Note this moment</button>
+<div id="ned" hidden style="display:flex;flex-direction:column;gap:8px"><p id="nat"></p><textarea id="ntext" aria-label="Your note" placeholder="Type, or use the microphone on your keyboard to dictate"></textarea>
+<div class="row" id="tags" role="group" aria-label="Type of note"></div><div class="row"><button id="nSave" class="go grow">Save note</button><button id="nCancel">Cancel</button></div></div>
+<div id="nlist" style="display:flex;flex-direction:column;gap:10px"></div></section>
+<section class="card"><h2>Transcript</h2><p>If YouTube shows a transcript under the video, you can copy it and paste it here to keep it with your notes.</p><textarea id="trans" aria-label="Transcript"></textarea></section>
+</div>
+
+<div id="music" style="display:flex;flex-direction:column;gap:12px">
+<section class="card"><h2>1. Find the pulse</h2>
+<div id="pulse"><span id="barno">Bar –</span><span id="dots"></span></div>
+<div class="row"><button id="tap">Tap the pulse</button><button id="one">This is ONE</button></div>
+<div class="row"><label>Beats in a bar <select id="beats"></select></label><label>Tempo <input id="bpm" type="number" inputmode="decimal" min="20" max="400" step="0.1" style="width:92px"></label></div>
+<div class="row"><button id="half">Half</button><button id="dbl">Double</button><button id="clk" aria-pressed="false">Click off</button><button id="nm" aria-label="Click earlier">Earlier</button><button id="np" aria-label="Click later">Later</button></div>
+<p id="ph"></p></section>
+
+<section class="card"><h2>2. Find the chord</h2>
+<div class="row"><span id="cname">–</span><span class="grow"></span><button id="hear">Hear it</button><button id="kclr">Clear</button></div>
+<div id="kwrap"><div id="keys" role="group" aria-label="Keyboard"></div></div>
+<p>Find the bass note first, then add notes on top. Notes stay down until you press them again. Or choose the chord below.</p>
+<div class="chips" id="roots" role="group" aria-label="Root"></div>
+<div class="chips" id="quals" role="group" aria-label="Chord type"></div>
+</section>
+
+<section class="card"><h2>3. Fill in the chords</h2>
+<div class="row"><button id="put" class="go grow">Put chord in bar 1</button><button id="add">Add as second chord</button></div>
+<div id="grid"></div>
+<div class="row"><input id="ctext" class="grow" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:120px" aria-label="Chords in the selected bar" placeholder="Or type, e.g. Dm7 G7"><button id="cset">Set</button><button id="cclr">Empty</button></div>
+<div class="row"><button id="pbar">Play bar</button><button id="l1">Loop 1</button><button id="l2">Loop 2</button><button id="l4">Loop 4</button><button id="more">+4 bars</button><button id="less">−4 bars</button></div></section>
+
+<section class="card"><h2>4. Why it works</h2>
+<div class="row"><label>Key <select id="ton"></select></label><select id="kmode" aria-label="Major, minor or mode"></select></div>
+<button id="why" class="go">Explain my chords</button><p id="wk"></p><div id="wl" style="display:flex;flex-direction:column;gap:10px"></div></section>
+</div>
+<button id="share">Copy everything for Claude</button>
+</div></div>
+<footer>EAR LINK version 1, 26 December 2026. Clips play in YouTube’s own player; nothing is downloaded or recorded. By using it you agree to the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms of Service</a>. <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a>.</footer>
+</div>
+<div id="msg" role="status"></div>
+<script>
+'use strict';
+const $=i=>document.getElementById(i),mod=(n,m)=>((n%m)+m)%m;
+function el(t,o,...k){const e=document.createElement(t);Object.assign(e,o||{});e.append(...k);return e}
+let mt;function say(s){$('msg').textContent=s;$('msg').classList.add('show');clearTimeout(mt);mt=setTimeout(()=>$('msg').classList.remove('show'),3200)}
+function err(s){$('err').textContent=s||'';$('err').hidden=!s}
+const fmt=t=>{t=Math.max(0,t||0);const h=Math.floor(t/3600),m=Math.floor(t/60)%60,s=Math.floor(t%60);return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
+const fmt1=t=>{const d=Math.round(t*10);return Math.floor(d/600)+':'+String(Math.floor(d%600/10)).padStart(2,'0')+'.'+d%10};
+
+/* ---------- storage ---------- */
+const KEY='earlink:v1',num=(v,d)=>typeof v==='number'&&isFinite(v)?v:d,str=v=>typeof v==='string'?v:'';
+function clean(c,id){c=c&&typeof c==='object'?c:{};const arr=v=>Array.isArray(v)?v:[];
+ const an=arr(c.anchors).filter(a=>a&&num(a.bar)!==undefined&&num(a.t)!==undefined).map(a=>({bar:a.bar,t:a.t})).sort((a,b)=>a.bar-b.bar);
+ const b=arr(c.bars).map(str).slice(0,400);while(b.length<8)b.push('');
+ return{id,name:str(c.name),short:!!c.short,mode:c.mode==='music'?'music':'info',updated:num(c.updated,Date.now()),
+ notes:arr(c.notes).filter(n=>n&&typeof n==='object').map(n=>({t:num(n.t,0),text:str(n.text),tag:str(n.tag)})),transcript:str(c.transcript),
+ beats:Math.min(15,Math.max(1,Math.round(num(c.beats,4)))),bpm:Math.min(400,Math.max(0,num(c.bpm,0))),anchors:an,a:num(c.a,null),b:num(c.b,null),ton:str(c.ton),kmode:MODES[c.kmode]?c.kmode:'major',bars:b}}
+const MODES={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],dorian:[0,2,3,5,7,9,10],phrygian:[0,1,3,5,7,8,10],lydian:[0,2,4,6,7,9,11],mixolydian:[0,2,4,5,7,9,10]};
+const MNAME={major:'major',minor:'minor',dorian:'Dorian',phrygian:'PHRYGIAN',lydian:'Lydian',mixolydian:'Mixolydian'};
+const VID=/^[A-Za-z0-9_-]{11}$/;
+let db={clips:{},mode:'info'},C=null,saveFail=false;
+function takeIn(o){let n=0;for(const[k,v]of Object.entries(o&&o.clips||{}))if(VID.test(k)){db.clips[k]=clean(v,k);n++}return n}
+try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');takeIn(o);if(o.mode==='music')db.mode='music'}catch(e){}
+function save(){if(C)C.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(db));saveFail=false}catch(e){if(!saveFail)say('This browser is not saving. Copy your notes before you leave.');saveFail=true}}
+
+/* ---------- YouTube ---------- */
+function parse(s){s=s.trim();if(VID.test(s))return{id:s};
+ try{const u=new URL(/^https?:/i.test(s)?s:'https://'+s),h=u.hostname.replace(/^(www|m|music)\./,'');let id='',short=false;const p=u.pathname.split('/').filter(Boolean);
+ if(h==='youtu.be')id=p[0];else if(h==='youtube.com'||h==='youtube-nocookie.com'){if(p[0]==='watch')id=u.searchParams.get('v');else if(['shorts','embed','live','v'].includes(p[0])){id=p[1];short=p[0]==='shorts'}}
+ return VID.test(id||'')?{id,short}:null}catch(e){return null}}
+let P=null,ready=false,st=-1,rate=1,want=null;
+function api(){if(window.YT&&YT.Player)return mk();if($('ytapi'))return;const s=el('script',{id:'ytapi',src:'https://www.youtube.com/iframe_api'});s.onerror=()=>{s.remove();err('YouTube could not be reached. Check the connection, then press Open again.')};document.head.append(s)}
+window.onYouTubeIframeAPIReady=()=>mk();
+function mk(){if(P||!want)return;const v={playsinline:1,rel:0};if(/^http/.test(location.protocol))v.origin=location.origin;
+ P=new YT.Player('player',{width:'100%',height:'100%',videoId:want,playerVars:v,events:{onReady(){ready=true;if(C&&C.id!==want){want=C.id;P.cueVideoById(want)}setRate(rate)},
+ onStateChange(e){st=e.data;ck.raw=null;$('play').textContent=st===1?'Pause':'Play';if(st===1){err('');P.setPlaybackRate(rate)}},
+ onPlaybackRateChange(e){rate=e.data;ck.raw=null;rates()},
+ onError(e){const c=e.data;err(c===101||c===150?'The owner does not allow this clip to play outside YouTube. Try another upload of it.':c===100?'This clip is private or has been removed.':c===153?'YouTube needs this page to be opened from its web address, not as a saved file.':'YouTube could not play this clip (code '+c+').')}}})}
+/* smooth clock: the player only reports its time now and then */
+const ck={raw:null,at:0};
+function now(){if(!ready)return 0;let r=0;try{r=P.getCurrentTime()||0}catch(e){}const p=performance.now();if(st!==1){ck.raw=null;return r}
+ if(ck.raw===null||r!==ck.raw){ck.raw=r;ck.at=p;return r}return r+Math.min(1,(p-ck.at)/1000)*rate}
+let lock=0;function seek(t,play){if(!ready)return;lock=performance.now()+500;ck.raw=null;P.seekTo(Math.max(0,t),true);if(play)P.playVideo()}
+const need=()=>{if(!C||!ready){say('Open a clip first');return false}return true};
+function setRate(r){rate=r;ck.raw=null;if(ready)P.setPlaybackRate(r);rates()}
+function rates(){$('speeds').replaceChildren(...[.25,.5,.75,1,1.5,2].map(r=>{const b=el('button',{textContent:r+'×',onclick:()=>setRate(r)});b.classList.toggle('on',r===rate);b.setAttribute('aria-pressed',r===rate);return b}))}
+
+function open(id,short){const nw=!db.clips[id];if(nw)db.clips[id]=clean({short,mode:db.mode},id);C=db.clips[id];if(short)C.short=true;save();err('');
+ loop=false;sel=0;taps=[];st=-1;$('play').textContent='Play';$('empty').hidden=true;$('stage').classList.toggle('short',C.short);$('clips').hidden=true;$('url').value='';closeNote();
+ try{history.replaceState(null,'','?v='+id)}catch(e){}
+ want=id;if(ready){P.cueVideoById(id)}else api();draw()}
+$('f').onsubmit=e=>{e.preventDefault();const r=parse($('url').value);if(!r)return err('That does not look like a YouTube link. Copy it from the Share button on YouTube.');open(r.id,r.short)};
+$('play').onclick=()=>{if(need())st===1?P.pauseVideo():P.playVideo()};
+$('b5').onclick=()=>need()&&seek(now()-5);$('f5').onclick=()=>need()&&seek(now()+5);
+
+/* ---------- loop ---------- */
+let loop=false;
+function setLoop(v){if(v&&!(C&&C.a!==null&&C.b!==null)){say('Set a start and an end first');v=false}loop=v;drawLoop()}
+function drawLoop(){$('lp').textContent=loop?'Loop on':'Loop off';$('lp').classList.toggle('on',loop);$('lp').setAttribute('aria-pressed',loop);$('lt').textContent=C&&(C.a!==null||C.b!==null)?(C.a===null?'–':fmt1(C.a))+' to '+(C.b===null?'–':fmt1(C.b)):'Not set'}
+$('lp').onclick=()=>need()&&setLoop(!loop);
+$('la').onclick=()=>{if(!need())return;C.a=now();if(C.b!==null&&C.b<=C.a+.2){C.b=null;loop=false}save();drawLoop()};
+$('lb').onclick=()=>{if(!need())return;const t=now();if(C.a===null)C.a=0;if(t<=C.a+.2)return say('The end has to come after the start');C.b=t;save();setLoop(true)};
+const nud=(k,d)=>()=>{if(!C||C[k]===null)return say('Set it first');const v=Math.max(0,C[k]+d),a=k==='a'?v:C.a,b=k==='b'?v:C.b;if(b!==null&&b<=a+.2)return;C[k]=v;save();drawLoop()};
+$('am').onclick=nud('a',-.1);$('ap').onclick=nud('a',.1);$('bm').onclick=nud('b',-.1);$('bp').onclick=nud('b',.1);
+
+/* ---------- notes ---------- */
+const TAGS=['Useful','Idea','Quote','Check this','To do'];let nt=0,ntag='Useful',wasP=false,editing=-1;
+function drawTags(){$('tags').replaceChildren(...TAGS.map(t=>{const b=el('button',{textContent:t,onclick(){ntag=t;drawTags()}});b.classList.toggle('on',t===ntag);b.setAttribute('aria-pressed',t===ntag);return b}))}
+function openNote(t,i){editing=i;nt=t;ntag=i>=0&&TAGS.includes(C.notes[i].tag)?C.notes[i].tag:'Useful';$('ntext').value=i>=0?C.notes[i].text:'';$('nat').textContent='At '+fmt(t);$('ned').hidden=false;$('nNow').hidden=true;drawTags();$('ntext').focus()}
+function closeNote(){$('ned').hidden=true;$('nNow').hidden=false}
+$('nNow').onclick=()=>{if(!need())return;wasP=st===1;const t=now();if(wasP)P.pauseVideo();openNote(t,-1)};
+$('nSave').onclick=()=>{const x=$('ntext').value.trim();if(!x)return say('The note is empty');const n={t:nt,text:x,tag:ntag};if(editing>=0)C.notes[editing]=n;else C.notes.push(n);C.notes.sort((a,b)=>a.t-b.t);save();closeNote();drawNotes();if(wasP)P.playVideo();wasP=false};
+$('nCancel').onclick=()=>{closeNote();if(wasP)P.playVideo();wasP=false};
+function drawNotes(){$('nlist').replaceChildren(...C.notes.map((n,i)=>{const g=el('button',{textContent:fmt(n.t),onclick:()=>need()&&seek(n.t,true)});g.setAttribute('aria-label','Play from '+fmt(n.t));
+ return el('div',{className:'note'},g,el('div',{className:'tx'},el('span',{className:'tg',textContent:n.tag}),n.text),el('button',{textContent:'Edit',onclick(){wasP=false;openNote(n.t,i)}}),(()=>{const b=el('button',{textContent:'✕',onclick(){if(confirm('Delete this note?')){C.notes.splice(i,1);closeNote();save();drawNotes()}}});b.setAttribute('aria-label','Delete note');return b})())}));
+ if(!C.notes.length)$('nlist').append(el('p',{textContent:'No notes yet. Press the button while the clip plays: it pauses, and carries on when you save.'}))}
+$('trans').onchange=()=>{if(C){C.transcript=$('trans').value;save()}};$('name').onchange=()=>{if(C){C.name=$('name').value.trim();save()}};
+
+/* ---------- pulse ---------- */
+let taps=[],click=false,lastB=null,sel=0;
+const dur=()=>C&&C.bpm>0?60/C.bpm*C.beats:0;
+function barTime(n){const a=C.anchors;if(!a.length||!dur())return null;let i=0;while(i<a.length-1&&a[i+1].bar<=n)i++;const p=a[i],q=a[i+1]||null,o=a[i-1];const d=q?(q.t-p.t)/(q.bar-p.bar):o?(p.t-o.t)/(p.bar-o.bar):dur();return p.t+(n-p.bar)*d}
+function barAt(t){const a=C.anchors;if(!a.length||!dur())return null;let i=0;while(i<a.length-1&&a[i+1].t<=t)i++;const p=a[i],q=a[i+1],o=a[i-1];const d=q?(q.t-p.t)/(q.bar-p.bar):o?(p.t-o.t)/(p.bar-o.bar):dur();return p.bar+(t-p.t)/d}
+function trim(){if(C.anchors.length>1){C.anchors=C.anchors.slice(0,1);say('Later ONE marks cleared, because the pulse changed')}}
+function slope(x){const n=x.length,mi=(n-1)/2,mt=x.reduce((a,b)=>a+b)/n;let u=0,d=0;x.forEach((t,i)=>{u+=(i-mi)*(t-mt);d+=(i-mi)**2});return u/d}
+function doTap(){if(!need())return;if(st!==1)return say('Press Play, then tap along');const t=now(),l=taps[taps.length-1];if(taps.length&&(t-l>3||t<=l))taps=[];taps.push(t);if(taps.length>32)taps.shift();
+ if(taps.length>=4){const s=slope(taps);if(s>.1){trim();C.bpm=Math.round(600/s)/10;save()}}drawPulse()}
+function doOne(){if(!need())return;const t=now();let b=barAt(t);if(!dur()){C.anchors=[{bar:1,t}];say('ONE marked. Now tap the pulse')}
+ else if(b===null||b<.5){C.anchors=[{bar:1,t}];say('Bar 1 starts here')}
+ else{b=Math.round(b);const a=C.anchors.filter(x=>x.bar!==b&&(x.bar<b?x.t<t-.2:x.t>t+.2));a.push({bar:b,t});C.anchors=a.sort((x,y)=>x.bar-y.bar);say('Bar '+b+' lined up here')}save();drawPulse()}
+$('tap').onpointerdown=e=>{e.preventDefault();doTap()};$('tap').onkeydown=e=>{if(e.key==='Enter')doTap()};
+$('one').onpointerdown=e=>{e.preventDefault();doOne()};$('one').onkeydown=e=>{if(e.key==='Enter')doOne()};
+for(let i=2;i<=12;i++)$('beats').append(el('option',{value:i,textContent:i}));
+$('beats').onchange=()=>{if(!C)return;trim();C.beats=+$('beats').value;save();drawPulse()};
+function setBpm(v){if(!C||!(v>=20&&v<=400))return say('Tempo has to be between 20 and 400');trim();C.bpm=Math.round(v*10)/10;taps=[];save();drawPulse()}
+$('bpm').onchange=()=>setBpm(+$('bpm').value);$('half').onclick=()=>C&&setBpm(C.bpm/2);$('dbl').onclick=()=>C&&setBpm(C.bpm*2);
+const shift=d=>()=>{if(!C||!C.anchors.length)return say('Mark ONE first');C.anchors.forEach(a=>a.t+=d);save()};$('nm').onclick=shift(-.02);$('np').onclick=shift(.02);
+$('clk').onclick=()=>{if(!click&&!(C&&C.anchors.length&&dur()))return say('Tap the pulse and mark ONE first');ac();click=!click;$('clk').textContent=click?'Click on':'Click off';$('clk').classList.toggle('on',click);$('clk').setAttribute('aria-pressed',click)};
+function drawPulse(){$('beats').value=C?C.beats:4;$('bpm').value=C&&C.bpm?C.bpm:'';$('dots').replaceChildren(...Array.from({length:C?C.beats:4},()=>el('i')));
+ $('ph').textContent=!C||!C.bpm?'Play the clip and tap along on every beat, eight times or more.':!C.anchors.length?'Now press “This is ONE” on the first beat of a bar.':'Turn the click on to check the pulse all the way through. If it drifts, press “This is ONE” again on a later bar.'}
+
+/* ---------- sound ---------- */
+let AC=null;function ac(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume();return AC}
+function tone(m,at,len,g){const a=ac(),o=a.createOscillator(),f=a.createBiquadFilter(),v=a.createGain();o.type='sawtooth';o.frequency.value=440*2**((m-69)/12);f.type='lowpass';f.frequency.setValueAtTime(o.frequency.value*7,at);f.frequency.exponentialRampToValueAtTime(o.frequency.value*2,at+len);v.gain.setValueAtTime(0,at);v.gain.linearRampToValueAtTime(g,at+.01);v.gain.exponentialRampToValueAtTime(.001,at+len);o.connect(f).connect(v).connect(a.destination);o.start(at);o.stop(at+len+.05)}
+function tick(at,one){const a=ac(),o=a.createOscillator(),v=a.createGain();o.frequency.value=one?1700:1000;v.gain.setValueAtTime(one?.5:.28,at);v.gain.exponentialRampToValueAtTime(.001,at+.05);o.connect(v).connect(a.destination);o.start(at);o.stop(at+.06)}
+
+/* ---------- harmony ---------- */
+const N0={C:0,D:2,E:4,F:5,G:7,A:9,B:11},FL=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'],SH=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],MX=['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+const pretty=s=>s.replace(/([A-G])b/g,'$1♭').replace(/([A-G])#/g,'$1♯').replace(/b(?=5|9|13)/g,'♭').replace(/#(?=5|9|11)/g,'♯').replace(/69(?=\/|$| )/g,'6/9');
+const Q={'':['maj',0,4,7],m:['min',0,3,7],'7':['dom',0,4,7,10],maj7:['maj',0,4,7,11],m7:['min',0,3,7,10],m7b5:['hdim',0,3,6,10],dim:['dim',0,3,6],dim7:['dim',0,3,6,9],sus4:['sus',0,5,7],'7sus4':['sus',0,5,7,10],'6':['maj',0,4,7,9],m6:['min',0,3,7,9],
+ aug:['aug',0,4,8],'7b9':['dom',0,4,7,10,1],'7#9':['dom',0,4,7,10,3],'9':['dom',0,4,7,10,2],maj9:['maj',0,4,7,11,2],m9:['min',0,3,7,10,2],
+ sus2:['sus',0,2,7],add9:['maj',0,4,7,2],madd9:['min',0,3,7,2],'69':['maj',0,4,7,9,2],m69:['min',0,3,7,9,2],m11:['min',0,3,7,10,2,5],'11':['sus',0,7,10,2,5],'9sus4':['sus',0,5,7,10,2],'13':['dom',0,4,7,10,2,9],maj13:['maj',0,4,7,11,2,9],m13:['min',0,3,7,10,2,9],'7#11':['dom',0,4,7,10,6],'9#11':['dom',0,4,7,10,2,6],'maj7#11':['maj',0,4,7,11,6],'7b13':['dom',0,4,7,10,8],'7b5':['dom',0,4,6,10],'7#5':['dom',0,4,8,10],'maj7#5':['aug',0,4,8,11],'7alt':['dom',0,4,10,1,3,8],mmaj7:['min',0,3,7,11],'5':['sus',0,7]};
+const CHIPS=['','m','7','maj7','m7','m7b5','sus4','7sus4','6','m6','dim','dim7','aug','7b9','7#9','9','maj9','m9'];
+const CL={'':'major',m:'minor'};
+function pc(n){let v=N0[n[0]];for(const c of n.slice(1))v+=c==='#'?1:-1;return mod(v,12)}
+function chord(s){s=s.replace(/♭/g,'b').replace(/♯/g,'#');const m=/^([A-Ga-g])(b{1,2}|#{1,2})?(.*)$/.exec(s);if(!m)return null;const root=m[1].toUpperCase()+(m[2]||'');let q=m[3],bass=null;const sl=/\/([A-Ga-g][b#]?)$/.exec(q);if(sl){bass=sl[1][0].toUpperCase()+sl[1].slice(1);q=q.slice(0,sl.index)}
+ q=q.replace(/[()\s,/]/g,'').replace(/^M(?=7|9|13|$)/,'maj').replace(/^(Δ|△)7?/,'maj7').replace(/^Maj|^MAJ|^ma(?!j)/,'maj').replace(/^(min|mi(?!n)|-)/i,'m').replace(/^m(M|Maj|maj|Δ|ma)7$/,'mmaj7').replace(/^ø7?$/,'m7b5').replace(/^(°|o)/,'dim').replace(/^\+7$/,'7#5').replace(/^aug7$/,'7#5').replace(/^\+$/,'aug').replace(/-(?=5|9)/g,'b').replace(/\+(?=5|9|11)/g,'#').replace(/^alt$/,'7alt').replace(/^sus$/,'sus4').replace(/^7sus$/,'7sus4').replace(/^9sus$/,'9sus4').replace(/^maj$/,'');
+ if(!Q[q])return null;return{root,q,bass,pc:pc(root),cls:Q[q][0],iv:Q[q].slice(1),name:root+q+(bass?'/'+bass:'')}}
+const seqOf=bars=>{const o=[];bars.forEach((b,i)=>b.split(/\s+/).filter(Boolean).forEach(x=>{const c=chord(x);if(c){c.bar=i+1;if(!o.length||o[o.length-1].name!==c.name)o.push(c)}}));return o};
+const tones=c=>c.iv.map(i=>mod(c.pc+i,12)),fits=(c,t,sc)=>{const s=new Set(sc.map(x=>mod(x+t,12)));return tones(c).every(x=>s.has(x))};
+const HM=[0,2,3,5,7,8,11],MM=[0,2,3,5,7,9,11],inKey=(c,t,m)=>fits(c,t,MODES[m])||(m==='minor'&&(fits(c,t,HM)||(fits(c,t,MM)&&[0,7,11].includes(mod(c.pc-t,12)))));
+function guess(seq){let best=null;for(let t=0;t<12;t++)for(const m of['major','minor']){let s=0;const dm=x=>seq.some(c=>mod(c.pc-t,12)===x&&c.cls==='dom'),bl=m==='major'&&dm(0)&&dm(5);seq.forEach((c,i)=>{const d=mod(c.pc-t,12);if(inKey(c,t,m)||(bl&&c.cls==='dom'&&(d===0||d===5)))s+=1;const home=d===0&&(m==='major'?c.cls==='maj'||c.q==='7':c.cls==='min');if(home){s+=.6;if(i===0)s+=.4;if(i===seq.length-1)s+=.5;const p=seq[i-1];if(p&&mod(p.pc-t,12)===7&&(p.cls==='dom'||p.cls==='maj'))s+=1.2}});if(!best||s>best.s+1e-9)best={s,t,m}}return best}
+function spell(root,iv){const L='CDEFGAB',i0=L.indexOf(root[0]),r=pc(root);if(iv.length!==7)return iv.map(i=>(root.includes('#')?SH:FL)[mod(r+i,12)]);const o=iv.map((v,k)=>{const l=L[(i0+k)%7];let d=mod(r+v-N0[l]+6,12)-6;return Math.abs(d)>2?null:l+(d>0?'#'.repeat(d):'b'.repeat(-d))});return o.includes(null)?iv.map(i=>FL[mod(r+i,12)]):o}
+const RN=['I','♭II','II','♭III','III','IV','♯IV','V','♭VI','VI','♭VII','VII'];
+function roman(c,t){let r=RN[mod(c.pc-t,12)];if(['min','dim','hdim'].includes(c.cls))r=r.toLowerCase();return r+pretty(c.cls==='hdim'?'ø7':c.q==='dim7'?'°7':c.q==='dim'?'°':c.q==='aug'?'+':['','m'].includes(c.q)?'':c.cls==='min'?c.q.slice(1):c.q)}
+function explain(seq,t,m){const nm=p=>pretty(((['G','D','A','E','B','F#'].some(k=>pc(k)===(m==='minor'?mod(t+3,12):t)))?SH:FL)[mod(p,12)]);
+ const roots=c=>mod(c.pc-t,12),blues=seq.some(c=>roots(c)===0&&c.cls==='dom')&&seq.some(c=>roots(c)===5&&c.cls==='dom');
+ return seq.map((c,i)=>{const n=seq[i+1]||null,d=roots(c),mv=n?mod(n.pc-c.pc,12):null,domLike=c.cls==='dom'||(c.cls==='sus'&&c.iv.includes(10)),ok=inKey(c,t,m);let w,sc;
+ const aim=p=>mod(p-t,12)===0?'home':nm(p),twoFive=(c.cls==='min'||c.cls==='hdim')&&n&&mv===5&&(n.cls==='dom'||(n.cls==='sus'&&n.iv.includes(10)));
+ if(blues&&domLike&&(d===0||d===5))w=d===0?'The home chord, as a blues seventh':'The four chord, as a blues seventh';
+ else if(twoFive&&mod(n.pc-t,12)===10&&seq[i+2]&&mod(seq[i+2].pc-t,12)===0)w='Leads into '+pretty(n.name)+': together they are the “backdoor” ii–V, which slips home';
+ else if(twoFive)w='The ii of a ii–V: it sets up '+pretty(n.name)+', which points '+(mod(n.pc+5-t,12)===0?'home':'to '+nm(n.pc+5));
+ else if(domLike&&d===7&&(m==='major'||m==='minor'))w=mv===5?'The V: tension that resolves home':'The V: tension that wants to go home';
+ else if(domLike&&mv===5&&!(ok&&m!=='major'&&m!=='minor'))w='A V borrowed to push into '+pretty(n.name)+(ok?'':' (a secondary dominant)');
+ else if(domLike&&mv===11)w='A tritone substitute: slides down a semitone into '+pretty(n.name);
+ else if(domLike&&d===10&&mv===2)w='The “backdoor” dominant: comes home from a tone below';
+ else if(c.cls==='dim'&&n&&(mv===1||mv===11)&&!(ok&&c.q==='dim'))w='A passing diminished chord, stepping '+(mv===1?'up':'down')+' into '+pretty(n.name);
+ else if(ok&&m==='major')w={0:'Home',2:'Moves away from home, and often sets up the V',4:'Close to home: shares two notes with it',5:'Moves away from home, gently',7:'Tension that wants to go home',9:'The relative minor: a darker shade of home',11:'Tension: a V chord without its root'}[d]||'In the key';
+ else if(ok&&m==='minor')w={0:'Home',2:'Moves away, and often sets up the V',3:'The relative major: a brighter shade of home',5:'Moves away from home',7:'Pulls towards home',8:'Moves away: close to the iv',10:'Leans home, or towards the relative major',11:'Tension: a V chord without its root'}[d]||'In the key';
+ else if(ok)w=d===0?'Home':'Belongs to the mode, and colours the home chord';
+ else if(m==='major'&&(fits(c,t,MODES.minor)||fits(c,t,HM)))w='Borrowed from '+nm(t)+' minor: a darker colour';
+ else if(m==='minor'&&fits(c,t,MODES.major))w='Borrowed from '+nm(t)+' major: a brighter colour';
+ else w='Outside the key. Check it by ear, then look at which notes it shares with the chords either side';
+ const toMin=n&&mv===5&&(n.cls==='min'||n.cls==='hdim');
+ const S={maj:['major',MODES.major],lyd:['Lydian',MODES.lydian],mix:['Mixolydian',MODES.mixolydian],dor:['Dorian',MODES.dorian],phr:['PHRYGIAN',MODES.phrygian],aeo:['natural minor',MODES.minor],mel:['melodic minor',MM],loc:['Locrian',[0,1,3,5,6,8,10]],pd:['PHRYGIAN dominant',[0,1,4,5,7,8,10]],ld:['Lydian dominant',[0,2,4,6,7,9,10]],alt:['altered',[0,1,3,4,6,8,10]],hw:['half-whole diminished',[0,1,3,4,6,7,9,10]],wh:['whole-half diminished',[0,2,3,5,6,8,9,11]],wt:['whole tone',[0,2,4,6,8,10]],la:['Lydian augmented',[0,2,4,6,8,9,11]]};
+ if(c.cls==='maj')sc=c.iv.includes(6)||(m==='major'&&[1,3,5,8,10].includes(d))||(m==='minor'&&d===8)||(m==='lydian'&&d===0)?S.lyd:c.q===''&&((m==='minor'&&(d===7||d===10))||(m==='major'&&d===7))?S.mix:S.maj;
+ else if(c.cls==='min')sc=c.q==='mmaj7'||(['m6','m69'].includes(c.q)&&d===0)?S.mel:m==='major'&&d===4?S.phr:(m==='major'&&d===9)||(m==='minor'&&d===0)?S.aeo:m==='phrygian'&&d===0?S.phr:S.dor;
+ else if(c.cls==='hdim')sc=S.loc;else if(c.cls==='dim')sc=S.wh;else if(c.cls==='aug')sc=c.q==='maj7#5'?S.la:S.wt;
+ else if(c.cls==='sus')sc=c.iv.includes(10)?S.mix:S.maj;
+ else sc=c.iv.includes(6)&&c.iv.includes(7)?S.ld:c.q==='7alt'||c.q==='7#9'&&!blues?S.alt:c.q==='7#5'||c.q==='7b5'?S.wt:toMin?S.pd:c.q==='7b9'?S.hw:c.q==='7b13'?S.pd:!ok&&mv===11?S.ld:S.mix;
+ if(c.q==='7sus4'&&toMin)sc=S.mix;
+ return{c,rn:roman(c,t),why:w,scale:sc[0],iv:sc[1],notes:spell(c.root,sc[1])}})}
+
+/* ---------- keyboard ---------- */
+let held=new Set(),B={root:null,q:''},shown=new Set();
+(function(){const W=[0,2,4,5,7,9,11],ww=40;let x=0;for(let m=36;m<=72;m++){const p=m%12,w=W.includes(p),b=el('button',{className:w?'w':'b',textContent:w?(p===0?'C'+(m/12-1):FL[p]):''});b.dataset.m=m;b.setAttribute('aria-label',MX[p]+(Math.floor(m/12)-1));b.setAttribute('aria-pressed','false');b.style.cssText=w?`left:${x}px;width:${ww}px`:`left:${x-13}px;width:26px`;if(w)x+=ww;b.onclick=()=>{held.has(m)?held.delete(m):(held.add(m),tone(m,ac().currentTime+.01,1.4,.22));name();drawKeys()};$('keys').append(b)}})();
+function name(){B.root=null;B.typed=null;if(!held.size)return;const n=[...held].sort((a,b)=>a-b),bs=n[0]%12,set=[...new Set(n.map(x=>x%12))];if(set.length===1){B.root=MX[bs];B.q=null;return}
+ const hit=(r,omit)=>Object.keys(Q).find(k=>{const s=new Set(Q[k].slice(1));if(omit&&(!s.delete(7)||s.size<3))return false;return s.size===set.length&&set.every(p=>s.has(mod(p-r,12)))});
+ for(const om of[false,true])for(const r of[bs,...set.filter(p=>p!==bs)]){const q=hit(r,om);if(q!==undefined){B.root=MX[r];B.q=q;B.bass=r===bs?null:MX[bs];return}}B.root='?';}
+const cur=()=>B.root&&B.root!=='?'&&B.q!==null?B.root+B.q+(B.bass?'/'+B.bass:''):null;
+function build(){if(!B.root||B.root==='?')B.root='C';if(B.q===null)B.q='';B.bass=null;held=new Set();const r=pc(B.root),iv=Q[B.q].slice(1);held.add(36+r);iv.forEach(i=>{let m=48+r+i;while(m>70)m-=12;held.add(m)});drawKeys();hear()}
+function hear(){if(!held.size)return say('Press some keys first');const t=ac().currentTime+.02,g=.42/Math.sqrt(held.size)/1.6;[...held].forEach(m=>tone(m,t,2,g))}
+function drawKeys(){for(const b of $('keys').children){const m=+b.dataset.m;b.classList.toggle('on',held.has(m));b.classList.toggle('sc',shown.has(m%12));b.setAttribute('aria-pressed',held.has(m))}
+ const c=cur();$('cname').textContent=c?pretty(c):B.root==='?'?'No match':B.root?pretty(B.root)+' (bass)':'–';
+ for(const b of $('roots').children)b.classList.toggle('on',!!B.root&&b.dataset.r===B.root);for(const b of $('quals').children)b.classList.toggle('on',!!c&&b.dataset.q===B.q)}
+MX.forEach(r=>{const b=el('button',{textContent:pretty(r),onclick(){B.root=r;build()}});b.dataset.r=r;$('roots').append(b)});
+CHIPS.forEach(q=>{const b=el('button',{textContent:CL[q]||pretty(q),onclick(){B.q=q;build()}});b.dataset.q=q;$('quals').append(b)});
+$('hear').onclick=hear;$('kclr').onclick=()=>{held.clear();shown.clear();B={root:null,q:''};drawKeys()};
+
+/* ---------- grid ---------- */
+function drawGrid(){$('grid').replaceChildren(...C.bars.map((b,i)=>{const e=el('button',{onclick(){sel=i;drawGrid()}},el('small',{textContent:i+1}),b?pretty(b):'·');e.className=(b?'':'none')+(i===sel?' sel':'');e.setAttribute('aria-label','Bar '+(i+1)+' '+(b||'empty'));return e}));curBar=-1;$('put').textContent='Put chord in bar '+(sel+1);$('ctext').value=C.bars[sel]||''}
+function stale(){$('wl').replaceChildren();$('wk').textContent=''}
+function setBar(v){C.bars[sel]=v;save();stale();drawGrid()}
+$('put').onclick=()=>{const c=cur();if(!C)return say('Open a clip first');if(!c)return say(B.root==='?'?'Those notes are not a chord I know. Type it below instead':'Find or choose a chord first');const at=sel;C.bars[at]=c;if(sel<C.bars.length-1)sel++;save();stale();drawGrid()};
+$('add').onclick=()=>{const c=cur();if(!C||!c)return say('Find or choose a chord first');setBar((C.bars[sel]+' '+c).trim())};
+$('cset').onclick=()=>{if(!C)return;const w=$('ctext').value.trim().split(/[\s|]+/).filter(Boolean),bad=w.filter(x=>!chord(x));if(bad.length)return say('I don’t know the chord “'+bad[0].slice(0,20)+'”');setBar(w.map(x=>chord(x).name).join(' '))};
+$('ctext').onkeydown=e=>{if(e.key==='Enter')$('cset').onclick()};
+$('cclr').onclick=()=>C&&setBar('');
+$('more').onclick=()=>{if(C){C.bars.push('','','','');save();drawGrid()}};
+$('less').onclick=()=>{if(!C||C.bars.length<=8)return;if(C.bars.slice(-4).some(Boolean)&&!confirm('The last four bars have chords in them. Remove them?'))return;C.bars.length-=4;sel=Math.min(sel,C.bars.length-1);save();stale();drawGrid()};
+const bars=n=>()=>{if(!need())return;const a=barTime(sel+1);if(a===null)return say('Tap the pulse and mark ONE first');C.a=Math.max(0,a);C.b=barTime(sel+1+n);save();setLoop(true);seek(C.a,true)};
+$('l1').onclick=bars(1);$('l2').onclick=bars(2);$('l4').onclick=bars(4);$('pbar').onclick=()=>{if(!need())return;const a=barTime(sel+1);if(a===null)return say('Tap the pulse and mark ONE first');setLoop(false);seek(a,true)};
+
+$('ton').append(el('option',{value:'',textContent:'Best guess'}),...MX.map(k=>el('option',{value:k,textContent:pretty(k)})));for(const k in MNAME)$('kmode').append(el('option',{value:k,textContent:MNAME[k]}));
+$('ton').onchange=$('kmode').onchange=()=>{if(!C)return;C.ton=$('ton').value;C.kmode=$('kmode').value;$('kmode').hidden=!C.ton;save();if($('wl').children.length)doWhy()};
+function keyNow(seq){if(C.ton&&MX.includes(C.ton))return{t:pc(C.ton),m:C.kmode,set:true};const g=guess(seq);return{t:g.t,m:g.m}}
+const keyName=k=>pretty((k.m==='minor'?['C','C#','D','Eb','E','F','F#','G','G#','A','Bb','B']:MX)[k.t])+' '+MNAME[k.m];
+function doWhy(){if(!C)return say('Open a clip first');const seq=seqOf(C.bars);if(!seq.length)return say('Fill in some chords first');const k=keyNow(seq);$('wk').textContent=k.set?'In '+keyName(k)+'.':'Best guess at the key: '+keyName(k)+'. If your ear says different, change it above.';
+ $('wl').replaceChildren(...explain(seq,k.t,k.m).map(x=>el('div',{className:'why'},el('b',{textContent:pretty(x.c.name)}),el('span',{className:'rn',textContent:x.rn}),el('span',{style:'color:var(--mut);font-size:14px;margin-left:8px',textContent:'bar '+x.c.bar}),el('div',{textContent:x.why+'.'}),el('div',{style:'color:var(--mut);font-size:15px',textContent:'Try '+pretty(x.c.root)+' '+x.scale+': '+x.notes.map(pretty).join(' ')}),
+ el('button',{textContent:'Show on keys',onclick(){shown=new Set(x.iv.map(i=>mod(x.c.pc+i,12)));held.clear();B={root:x.c.root,q:x.c.q,bass:x.c.bass};held.add(36+(x.c.bass?pc(x.c.bass):x.c.pc));x.c.iv.forEach(i=>{let m=48+x.c.pc+i;while(m>70)m-=12;held.add(m)});drawKeys();hear();$('kwrap').scrollIntoView({block:'center'})}}))))}
+$('why').onclick=doWhy;
+
+/* ---------- mode, sharing, clips ---------- */
+function setMode(m){db.mode=m;if(C)C.mode=m;save();drawMode()}
+function drawMode(){const m=C?C.mode:db.mode;document.body.classList.toggle('mus',m==='music');$('info').style.display=m==='info'?'flex':'none';$('music').style.display=m==='music'?'flex':'none';for(const[i,k]of[['mInfo','info'],['mMusic','music']]){$(i).classList.toggle('on',m===k);$(i).setAttribute('aria-pressed',m===k)}}
+$('mInfo').onclick=()=>setMode('info');$('mMusic').onclick=()=>setMode('music');
+function text(){const o=['EAR LINK: '+(C.name||'Untitled clip'),'https://youtu.be/'+C.id,'Date: '+new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}),''];
+ if(C.notes.length){o.push('NOTES');C.notes.forEach(n=>o.push(`${fmt(n.t)} [${n.tag}] ${n.text}  https://youtu.be/${C.id}?t=${Math.floor(n.t)}`));o.push('')}
+ if(C.bars.some(Boolean)){const s=seqOf(C.bars);o.push('CHORDS I HEARD'+(s.length?' ('+keyName(keyNow(s))+(C.ton?'':', best guess')+')':''));if(C.bpm)o.push('Tempo '+C.bpm+', '+C.beats+' beats in a bar');const l=C.bars.map(Boolean).lastIndexOf(true)+1;for(let i=0;i<l;i+=4)o.push('Bar '+(i+1)+': | '+C.bars.slice(i,Math.min(i+4,l)).map(b=>b||'–').join(' | ')+' |');o.push('')}
+ if(C.transcript.trim())o.push('TRANSCRIPT',C.transcript.trim());return o.join('\n')}
+$('share').onclick=async()=>{if(!C)return say('Open a clip first');const t=text();try{await navigator.clipboard.writeText(t);say('Copied. Paste it into Claude')}catch(e){const a=el('textarea',{value:t});document.body.append(a);a.select();const k=document.execCommand('copy');a.remove();say(k?'Copied. Paste it into Claude':'This browser would not copy')}};
+$('bClips').onclick=()=>{$('clips').hidden=!$('clips').hidden;drawClips()};
+function drawClips(){const l=Object.values(db.clips).sort((a,b)=>b.updated-a.updated);$('clipList').replaceChildren(...l.map(c=>{const x=el('button',{textContent:'✕',onclick(){if(confirm('Delete this clip and its notes?')){delete db.clips[c.id];if(C&&C.id===c.id){C=null;loop=false;if(ready)P.stopVideo();draw()}save();drawClips()}}});x.setAttribute('aria-label','Delete clip');return el('div',{className:'clip'},el('button',{textContent:(c.name||'Untitled clip')+', '+new Date(c.updated).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}),onclick:()=>open(c.id,c.short)}),x)}));if(!l.length)$('clipList').append(el('p',{textContent:'Clips you open are listed here.'}))}
+$('bSave').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'})),a=el('a',{href:u,download:'EAR LINK backup '+new Date().toISOString().slice(0,10)+'.json'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)};
+$('bOpen').onclick=()=>$('file').click();
+$('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return;try{const o=JSON.parse(await f.text()),same=Object.keys(o.clips||{}).filter(k=>db.clips[k]).length;if(same&&!confirm(same+' of these clips are already here. Replace them with the backup?'))return;const n=takeIn(o);if(!n)throw 0;if(C)C=db.clips[C.id];save();draw();drawClips();say(n+' clips added')}catch(e){say('That is not an EAR LINK backup')}};
+
+function draw(){for(const i of['name','trans','ctext'])$(i).disabled=!C;$('name').value=C?C.name:'';$('trans').value=C?C.transcript:'';if(C){drawNotes();drawGrid();$('ton').value=C.ton;$('kmode').value=C.kmode;$('kmode').hidden=!C.ton}else{$('nlist').replaceChildren();$('grid').replaceChildren();$('kmode').hidden=true;$('empty').hidden=false}stale();drawMode();drawPulse();drawLoop();drawKeys()}
+let curBar=-1,lastS='';
+function frame(){requestAnimationFrame(frame);if(!C||!ready)return;const t=now();
+ if(loop&&st===1&&C.b!==null&&performance.now()>lock&&(t>=C.b||t<C.a-.6))seek(C.a);
+ if(C.mode!=='music')return;const b=barAt(t);let s='';if(b!==null&&b>=.999){const n=Math.floor(b+1e-6),k=Math.min(C.beats-1,Math.floor((b-n)*C.beats+1e-6));s=n+':'+k;if(s!==lastS){$('barno').textContent='Bar '+n;[...$('dots').children].forEach((d,i)=>d.classList.toggle('on',i===k));if(curBar!==n){const g=$('grid').children;if(g[curBar-1])g[curBar-1].classList.remove('cur');if(g[n-1])g[n-1].classList.add('cur');curBar=n}}}else if(lastS){$('barno').textContent='Bar –';[...$('dots').children].forEach(d=>d.classList.remove('on'))}lastS=s;
+ if(click&&st===1&&b!==null&&performance.now()>lock-350){const nb=Math.ceil(b*C.beats-1e-3),bt=barTime(nb/C.beats),w=(bt-t)/rate;if(nb!==lastB&&w<.1&&w>=-.01){lastB=nb;if(!loop||bt<C.b-.02)tick(ac().currentTime+Math.max(0,w),mod(nb,C.beats)===0)}}}
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const k=e.key.toLowerCase();if(k===' '){e.preventDefault();if(!e.repeat)$('play').onclick()}else if(e.repeat)return;else if(k==='t'&&C&&C.mode==='music')doTap();else if(k==='1'&&C&&C.mode==='music')doOne();else if(k==='l')$('lp').onclick();else if(k==='n'&&C&&C.mode==='info'&&$('ned').hidden){e.preventDefault();$('nNow').onclick()}});
+addEventListener('keyup',e=>{if(e.key===' '&&e.target.tagName==='BUTTON')e.preventDefault()});
+rates();draw();frame();
+if(!/^http/.test(location.protocol))err('Open EAR LINK from its web address. YouTube will not play clips on a page opened as a saved file.');
+const q0=new URLSearchParams(location.search).get('v');if(q0&&VID.test(q0))open(q0);
+</script>
+</body>
+</html>
